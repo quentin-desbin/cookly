@@ -76,4 +76,6 @@ def settings() -> Settings:
         mcp_url="http://cookidoo-mcp:8000/mcp",
         mcp_token="jeton-test-0123456789-0123456789-ab",
         cookie_secure=False,
+        cookidoo_email="quentin@example.fr",
+        cookidoo_password="mot-de-passe-cookidoo-test",
     )

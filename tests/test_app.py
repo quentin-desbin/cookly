@@ -33,20 +33,34 @@ class FakeMcp:
                     {"type": "text", "text": json.dumps({"name": arguments["name"]})}
                 ]
             }
-        if name == "upload_custom_recipe":
-            assert arguments["device"] == "TM7"
-            assert json.loads(arguments["recipe_json"])["name"]
-            return {"content": [{"type": "text", "text": "Créée : id 123"}]}
         raise AssertionError(name)
 
     async def health(self):
         return True
 
 
+class FakeCookidooWeb:
+    def __init__(self):
+        self.created = []
+
+    async def create_recipe(self, recipe):
+        self.created.append(recipe.title)
+        from backend.cookidoo_web import CreatedRecipe
+
+        return CreatedRecipe(
+            id="01TESTRECIPE00000000000001",
+            name=recipe.title,
+            url="https://cookidoo.fr/created-recipes/fr-FR/01TESTRECIPE00000000000001",
+        )
+
+
 def make_client(settings, recipe):
     mcp = FakeMcp()
-    app = create_app(settings, gemini=FakeGemini(recipe), mcp=mcp)
-    return TestClient(app), mcp
+    web = FakeCookidooWeb()
+    app = create_app(settings, gemini=FakeGemini(recipe), mcp=mcp, cookidoo_web=web)
+    client = TestClient(app)
+    client.fake_web = web
+    return client, mcp
 
 
 def login(client):
@@ -113,12 +127,14 @@ def test_generate_search_create_flow(settings, recipe):
         json={"recipe": generated["canonical"], "confirm": True},
     )
     assert resp.status_code == 200
-    assert "Créée" in resp.json()["result"]
+    assert "créée dans Cookidoo" in resp.json()["result"]
+    assert "01TESTRECIPE00000000000001" in resp.json()["result"]
+    # Validation MCP, puis écriture maison en session web (pas d'upload MCP).
     assert [name for name, _ in mcp.calls] == [
         "search_recipes",
         "generate_recipe_structure",
-        "upload_custom_recipe",
     ]
+    assert client.fake_web.created == [VALID_RECIPE["title"]]
 
 
 def test_gemini_client_parses_and_repairs(settings, recipe_dict):

@@ -5,9 +5,11 @@
 Application personnelle auto-hébergée sur le serveur dédié **q1**, accessible
 uniquement via **Tailscale** : inventaire frigo/congélateur/placard, génération
 de recettes TM7 par Gemini côté serveur, recherche Cookidoo et création de
-recettes dans « Mes créations » via le MCP
-[herp75/mcp-cookidoo](https://github.com/herp75/mcp-cookidoo) — ingrédients
-liés aux étapes, donc balance du TM7 déclenchée en cuisine guidée.
+recettes dans « Mes créations » — ingrédients liés aux étapes, donc balance
+du TM7 déclenchée en cuisine guidée. La recherche et la validation des
+réglages TM7 passent par le MCP
+[herp75/mcp-cookidoo](https://github.com/herp75/mcp-cookidoo) ; l'écriture
+passe par un client maison en session web (voir « Limites connues »).
 
 > La version GitHub Pages historique (single-page, clé Gemini dans le
 > navigateur) reste sur `main` tant que cette version n'est pas validée.
@@ -21,9 +23,11 @@ Téléphone / desktop (VPN Tailscale actif)
   → https://q1.<tailnet>.ts.net        (Tailscale Serve, HTTPS, tailnet only)
       → 127.0.0.1:18080 sur q1
           └─ conteneur app (FastAPI : front statique + API, clé Gemini serveur)
-               → réseau interne Docker uniquement, jeton Bearer
-                   └─ conteneur cookidoo-mcp (image officielle épinglée 2.3.1,
-                      aucun port publié, identifiants Cookidoo hors repo)
+               ├─→ réseau interne Docker uniquement, jeton Bearer
+               │    └─ conteneur cookidoo-mcp (image officielle épinglée 2.3.1,
+               │       aucun port publié, identifiants Cookidoo hors repo)
+               └─→ cookidoo.fr en session web cookie (écriture des recettes,
+                   PATCH partiels comme l'éditeur officiel)
 ```
 
 - Auth : le tailnet d'abord, puis un mot de passe personnel unique
@@ -54,18 +58,20 @@ printf '%s' 'TA_CLE_GEMINI'            > gemini_api_key
 printf '%s' 'TON_MOT_DE_PASSE_APP'     > app_password
 openssl rand -hex 32                   > session_secret
 openssl rand -hex 32                   > mcp_token
+printf '%s' 'ton-email-cookidoo'       > cookidoo_email
+printf '%s' 'ton-mot-de-passe-cookidoo-unique' > cookidoo_password
 cat > cookidoo.env <<EOF
 COOKIDOO_EMAIL=ton-email-cookidoo
 COOKIDOO_PASSWORD=ton-mot-de-passe-cookidoo-unique
 COOKIDOO_MCP_TOKEN=$(cat mcp_token)
 EOF
-chmod 644 gemini_api_key app_password session_secret mcp_token
+chmod 644 gemini_api_key app_password session_secret mcp_token cookidoo_email cookidoo_password
 chmod 600 cookidoo.env
 ```
 
 Notes secrets :
 
-- Les quatre fichiers lus par l’app sont en `644` : le conteneur tourne en
+- Les six fichiers lus par l’app sont en `644` : le conteneur tourne en
   utilisateur non-root (uid 10001) et Compose monte les secrets tels quels,
   en `600` il ne peut pas les lire (`missing_secrets` dans `/healthz`).
   La protection sur l’hôte vient du répertoire `private/` en `700`, qui
@@ -74,6 +80,13 @@ Notes secrets :
 
 - `cookidoo.env` : **aucun guillemet** autour des valeurs (Docker les prend
   littéralement). Le jeton doit être identique à celui du fichier `mcp_token`.
+- `cookidoo_email` / `cookidoo_password` : mêmes valeurs que dans
+  `cookidoo.env`, mais en fichiers secrets pour l'app. Ils servent à
+  l'écriture des recettes en session web : constaté le 2026-12-27, le PATCH
+  complet du MCP (`upload_custom_recipe`) est refusé en 400 par
+  cookidoo.fr (recettes créées vides), alors que les PATCH partiels de
+  l'éditeur web, en session cookie, passent. L'app réplique donc l'éditeur
+  (`backend/cookidoo_web.py`) ; le MCP garde recherche et validation TM7.
 - Mot de passe Cookidoo **unique**, dédié à ce compte (pas de réutilisation).
 - Ne jamais committer ces fichiers : `.gitignore`/`.dockerignore` les couvrent,
   et ils vivent hors du checkout de toute façon.
@@ -127,7 +140,8 @@ Attention : après un rollback manuel, le checkout n'est plus sur le dernier
 ## Rotation des secrets
 
 1. Remplacer le fichier concerné dans `/opt/thermo-frigo/private/`
-   (pour le jeton MCP : mettre à jour `mcp_token` **et** `cookidoo.env`).
+   (pour le jeton MCP : mettre à jour `mcp_token` **et** `cookidoo.env` ;
+   pour le mot de passe Cookidoo : `cookidoo_password` **et** `cookidoo.env`).
 2. `cd /opt/thermo-frigo/repo && docker compose up -d --force-recreate`
 3. Vérifier `/healthz` et une recherche Cookidoo.
 
@@ -156,9 +170,14 @@ Compose). Aucun déploiement depuis la CI.
 
 ## Limites connues
 
-- Le MCP Cookidoo utilise l'API privée de Cookidoo, non officielle : elle
-  peut casser à chaque changement du site, et son usage peut être contraire
-  aux conditions de Cookidoo. À tes risques.
+- Le MCP Cookidoo et le client d'écriture maison utilisent l'API privée de
+  Cookidoo, non officielle : elle peut casser à chaque changement du site,
+  et son usage peut être contraire aux conditions de Cookidoo. À tes risques.
+- Écriture Cookidoo : session web cookie + PATCH partiels comme l'éditeur
+  officiel, car le PATCH complet du MCP est refusé en 400 par cookidoo.fr
+  (constaté le 2026-12-27 sur compte fr-FR). Si Cookidoo change son login
+  ou son éditeur, la création cassera proprement avec un message en français
+  et l'identifiant du brouillon éventuel, sans doublon silencieux.
 - Accès uniquement VPN Tailscale actif ; q1 en panne = app en panne.
 - La connexion Cookidoo depuis l'IP de q1 est à valider au premier déploiement.
 - Chaque clic « Créer dans Cookidoo » crée une nouvelle recette (pas de

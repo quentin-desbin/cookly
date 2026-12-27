@@ -1,4 +1,4 @@
-"""ThermoFrigo backend: static front + authenticated API (Gemini + Cookidoo MCP).
+"""ThermoFrigo backend: static front + authenticated API (Gemini + Cookidoo).
 
 Runs on q1 behind Tailscale Serve. The tailnet is the first barrier; a single
 personal password (signed session cookie) protects every /api/* route.
@@ -19,6 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from .config import Settings
+from .cookidoo_web import CookidooWebClient, CookidooWebError
 from .gemini import GeminiClient, GeminiError
 from .mcp_client import CookidooMcpClient, McpError, extract_recipe_json, extract_text
 from .models import Recipe
@@ -65,10 +66,14 @@ def create_app(
     *,
     gemini: GeminiClient | None = None,
     mcp: CookidooMcpClient | None = None,
+    cookidoo_web: CookidooWebClient | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     gemini = gemini or GeminiClient(settings.gemini_api_key, settings.gemini_model)
     mcp = mcp or CookidooMcpClient(settings.mcp_url, settings.mcp_token)
+    cookidoo_web = cookidoo_web or CookidooWebClient(
+        settings.cookidoo_email, settings.cookidoo_password
+    )
 
     app = FastAPI(title="ThermoFrigo", docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -192,16 +197,23 @@ def create_app(
     async def cookidoo_create(body: CreateRequest, request: Request) -> dict:
         require_auth(request)
         try:
+            # Validation des réglages TM7 par le MCP ; l'écriture, elle, passe
+            # par la session web (le PATCH complet du MCP est refusé en 400
+            # par cookidoo.fr, constaté le 2026-12-27 — voir cookidoo_web.py).
             validated = await mcp.call_tool(
                 "generate_recipe_structure", body.recipe.to_cookidoo_args()
             )
-            recipe_json = extract_recipe_json(validated)
-            uploaded = await mcp.call_tool(
-                "upload_custom_recipe", {"recipe_json": recipe_json, "device": "TM7"}
-            )
-        except McpError as exc:
+            extract_recipe_json(validated)
+            created = await cookidoo_web.create_recipe(body.recipe)
+        except (McpError, CookidooWebError) as exc:
             raise HTTPException(status_code=502, detail=str(exc))
-        return {"result": extract_text(uploaded)}
+        result = (
+            f"Recette « {created.name} » créée dans Cookidoo (TM7).\n"
+            f"Identifiant : {created.id}\nURL : {created.url}"
+        )
+        if created.warnings:
+            result += "\n" + "\n".join(created.warnings)
+        return {"result": result}
 
     @app.get("/api/cookidoo/health")
     async def cookidoo_health(request: Request) -> dict:

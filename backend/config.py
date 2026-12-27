@@ -33,7 +33,10 @@ class Settings:
     gemini_model: str
     mcp_url: str
     mcp_token: str
-    cookie_secure: bool
+    cookie_secure: bool = True
+    # Écriture Cookidoo en session web (voir backend/cookidoo_web.py).
+    cookidoo_email: str = ""
+    cookidoo_password: str = ""
     session_max_age: int = 30 * 24 * 3600
 
     @classmethod
@@ -46,6 +49,8 @@ class Settings:
             mcp_url=os.environ.get("COOKIDOO_MCP_URL", "http://cookidoo-mcp:8000/mcp").strip(),
             mcp_token=_secret("mcp_token", "COOKIDOO_MCP_TOKEN"),
             cookie_secure=os.environ.get("COOKIE_SECURE", "true").strip().lower() != "false",
+            cookidoo_email=_secret("cookidoo_email", "COOKIDOO_EMAIL"),
+            cookidoo_password=_secret("cookidoo_password", "COOKIDOO_PASSWORD"),
         )
 
     def missing(self) -> list[str]:
@@ -55,5 +60,7 @@ class Settings:
             "session_secret": self.session_secret,
             "gemini_api_key": self.gemini_api_key,
             "mcp_token": self.mcp_token,
+            "cookidoo_email": self.cookidoo_email,
+            "cookidoo_password": self.cookidoo_password,
         }
         return [name for name, value in required.items() if not value]
