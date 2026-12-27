@@ -260,6 +260,9 @@ class CookidooWebClient:
         )
         self._logged_in = False
         self._lock = asyncio.Lock()
+        # Le brouillon fraîchement créé refuse parfois le premier PATCH
+        # (400) le temps d'être prêt côté Cookidoo : réessais avec attente.
+        self._retry_delays: tuple[float, ...] = (0.5, 1.0, 2.0, 4.0)
 
     async def aclose(self) -> None:
         await self._client.aclose()
@@ -361,6 +364,11 @@ class CookidooWebClient:
         for label, payload in partial_payloads(recipe):
             try:
                 patched = await self._request("PATCH", url, payload)
+                for delay in self._retry_delays:
+                    if patched.status_code not in (400, 404, 409):
+                        break
+                    await asyncio.sleep(delay)
+                    patched = await self._request("PATCH", url, payload)
             except CookidooWebError as exc:
                 raise CookidooWebError(
                     f"{exc} Brouillon {recipe_id} créé mais remplissage interrompu "

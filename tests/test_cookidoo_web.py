@@ -77,11 +77,13 @@ class FakeCookidoo:
 
 
 def make_client(fake: FakeCookidoo) -> CookidooWebClient:
-    return CookidooWebClient(
+    client = CookidooWebClient(
         "quentin@example.fr",
         "mot-de-passe-cookidoo-test",
         transport=httpx.MockTransport(fake.handler),
     )
+    client._retry_delays = (0, 0, 0, 0)
+    return client
 
 
 def test_creation_complete_ordre_et_contenu(recipe):
