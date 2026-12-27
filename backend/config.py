@@ -45,7 +45,7 @@ class Settings:
             app_password=_secret("app_password", "APP_PASSWORD"),
             session_secret=_secret("session_secret", "SESSION_SECRET"),
             gemini_api_key=_secret("gemini_api_key", "GEMINI_API_KEY"),
-            gemini_model=os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip(),
+            gemini_model=os.environ.get("GEMINI_MODEL", "gemini-flash-lite-latest").strip(),
             mcp_url=os.environ.get("COOKIDOO_MCP_URL", "http://cookidoo-mcp:8000/mcp").strip(),
             mcp_token=_secret("mcp_token", "COOKIDOO_MCP_TOKEN"),
             cookie_secure=os.environ.get("COOKIE_SECURE", "true").strip().lower() != "false",
