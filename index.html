@@ -1062,8 +1062,11 @@
          * BACKEND Q1 : AUTH, GÉNÉRATION GEMINI SERVEUR, COOKIDOO DIRECT
          * ============================================================================
          */
+        // Base API déduite du chemin de la page : l'app peut être servie à la
+        // racine ou sous un sous-chemin (ex. /thermo-frigo via Tailscale Serve).
+        const API_BASE = window.location.pathname.replace(/\/+$/, '');
         async function apiFetch(path, options = {}) {
-            const response = await fetch(path, {
+            const response = await fetch(API_BASE + '/' + path, {
                 headers: { 'Content-Type': 'application/json' },
                 ...options
             });
@@ -1089,7 +1092,7 @@
 
         async function refreshSession() {
             try {
-                const data = await fetch('api/session').then((r) => r.json());
+                const data = await fetch(API_BASE + '/api/session').then((r) => r.json());
                 updateLoginIndicator(Boolean(data.authenticated));
             } catch (e) {
                 updateLoginIndicator(false);
@@ -1113,7 +1116,7 @@
         }
 
         async function submitLogout() {
-            await fetch('api/logout', { method: 'POST' }).catch(() => {});
+            await fetch(API_BASE + '/api/logout', { method: 'POST' }).catch(() => {});
             updateLoginIndicator(false);
             closeModal('modal-login');
             showToast('Déconnecté.', 'info');
