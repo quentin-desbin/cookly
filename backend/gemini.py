@@ -147,8 +147,12 @@ class GeminiClient:
         self._transport = transport
 
     async def generate_recipes(
-        self, inventory: list[dict], craving: str
+        self, inventory: list[dict], craving: str, *, api_key: str | None = None
     ) -> list[Recipe]:
+        # api_key: clé personnelle fournie par l'utilisateur pour cette
+        # requête uniquement (jamais stockée ni journalisée côté serveur).
+        effective_key = api_key or self._api_key
+        own_key = api_key is not None
         priority = [f"{i['name']} ({i.get('zone', '')})" for i in inventory if i.get("priority")]
         normal = [f"{i['name']} ({i.get('zone', '')})" for i in inventory if not i.get("priority")]
         prompt = PROMPT_TEMPLATE.format(
@@ -156,7 +160,7 @@ class GeminiClient:
             normal=", ".join(normal) or "Aucun",
             craving=craving or "Aucune contrainte particulière, surprends-moi",
         )
-        raw = await self._call(prompt)
+        raw = await self._call(prompt, effective_key, own_key=own_key)
         try:
             return _parse_recipes(raw)
         except (ValueError, ValidationError) as first_error:
@@ -165,7 +169,7 @@ class GeminiClient:
                 f"{prompt}\n\nTa réponse précédente était invalide : {first_error}\n"
                 "Corrige-la et réponds uniquement avec le JSON corrigé, complet."
             )
-            raw = await self._call(repair)
+            raw = await self._call(repair, effective_key, own_key=own_key)
             try:
                 return _parse_recipes(raw)
             except (ValueError, ValidationError):
@@ -173,7 +177,7 @@ class GeminiClient:
                     "Gemini a produit des recettes invalides deux fois de suite. Réessaie."
                 )
 
-    async def _call(self, prompt: str) -> str:
+    async def _call(self, prompt: str, api_key: str, *, own_key: bool = False) -> str:
         payload = {
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
             "generationConfig": {
@@ -189,13 +193,18 @@ class GeminiClient:
                 resp = await client.post(
                     GEMINI_ENDPOINT.format(model=self._model),
                     json=payload,
-                    headers={"x-goog-api-key": self._api_key},
+                    headers={"x-goog-api-key": api_key},
                 )
         except httpx.TimeoutException:
             raise GeminiError("Gemini ne répond pas (délai dépassé). Réessaie.")
         except httpx.HTTPError:
             raise GeminiError("Gemini injoignable depuis q1. Vérifie la connexion du serveur.")
         if resp.status_code in (400, 401, 403):
+            if own_key:
+                raise GeminiError(
+                    "Ta clé Gemini personnelle a été refusée. Vérifie-la dans "
+                    "la modale de connexion (elle reste dans ton navigateur)."
+                )
             raise GeminiError("Clé Gemini refusée. Vérifie le secret gemini_api_key sur q1.")
         if resp.status_code == 404:
             raise GeminiError(

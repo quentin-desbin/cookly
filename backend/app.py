@@ -1,13 +1,18 @@
 """ThermoFrigo backend: static front + authenticated API (Gemini + Cookidoo).
 
-Runs on q1 behind Tailscale Serve. The tailnet is the first barrier; a single
-personal password (signed session cookie) protects every /api/* route.
+Runs on q1 behind Tailscale Serve. Two access modes:
+- server password (signed session cookie): full access, server Gemini key
+  and Quentin's Cookidoo account;
+- user-supplied Gemini API key (X-Gemini-Api-Key header, per request,
+  never stored or logged): recipe generation only, on the user's quota.
+Cookidoo endpoints always require the server session.
 """
 
 from __future__ import annotations
 
 import hashlib
 import hmac
+import re
 import secrets as _secrets
 import time
 import uuid
@@ -27,6 +32,9 @@ from .models import Recipe
 ROOT = Path(__file__).resolve().parent.parent
 INDEX = ROOT / "index.html"
 COOKIE_NAME = "thermofrigo_session"
+GEMINI_KEY_HEADER = "x-gemini-api-key"
+# Basic shape check only; Gemini itself validates the key. Never logged.
+_GEMINI_KEY_RE = re.compile(r"^[A-Za-z0-9._\-]{20,200}$")
 
 # In-memory login throttling (single user, single instance).
 _login_failures: dict[str, list[float]] = {}
@@ -120,7 +128,11 @@ def create_app(
 
     @app.get("/api/session")
     async def session(request: Request) -> dict:
-        return {"authenticated": _valid_session(request.cookies.get(COOKIE_NAME))}
+        authenticated = _valid_session(request.cookies.get(COOKIE_NAME))
+        return {
+            "authenticated": authenticated,
+            "mode": "server" if authenticated else None,
+        }
 
     @app.post("/api/login")
     async def login(body: LoginRequest, request: Request) -> JSONResponse:
@@ -138,7 +150,7 @@ def create_app(
             _login_failures[client] = failures
             raise HTTPException(status_code=401, detail="Mot de passe incorrect.")
         _login_failures.pop(client, None)
-        response = JSONResponse({"authenticated": True})
+        response = JSONResponse({"authenticated": True, "mode": "server"})
         response.set_cookie(
             COOKIE_NAME,
             _make_session(),
@@ -152,20 +164,34 @@ def create_app(
 
     @app.post("/api/logout")
     async def logout() -> JSONResponse:
-        response = JSONResponse({"authenticated": False})
+        response = JSONResponse({"authenticated": False, "mode": None})
         response.delete_cookie(COOKIE_NAME, path="/")
         return response
 
     @app.post("/api/generate")
     async def generate(body: GenerateRequest, request: Request) -> dict:
-        require_auth(request)
+        # Server session -> server Gemini key. Otherwise, a user-supplied
+        # Gemini key in the header generates on the user's own quota.
+        own_key: str | None = None
+        if not _valid_session(request.cookies.get(COOKIE_NAME)):
+            candidate = request.headers.get(GEMINI_KEY_HEADER, "").strip()
+            if not candidate:
+                raise HTTPException(status_code=401, detail="Connexion requise.")
+            if not _GEMINI_KEY_RE.match(candidate):
+                raise HTTPException(
+                    status_code=401,
+                    detail="Clé Gemini personnelle au format invalide.",
+                )
+            own_key = candidate
         if not body.inventory and not body.craving.strip():
             raise HTTPException(
                 status_code=422, detail="Ajoute au moins un ingrédient ou une envie."
             )
         try:
             recipes = await gemini.generate_recipes(
-                [item.model_dump() for item in body.inventory], body.craving.strip()
+                [item.model_dump() for item in body.inventory],
+                body.craving.strip(),
+                api_key=own_key,
             )
         except GeminiError as exc:
             raise HTTPException(status_code=502, detail=str(exc))

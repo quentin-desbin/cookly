@@ -30,8 +30,13 @@ Téléphone / desktop (VPN Tailscale actif)
                    PATCH partiels comme l'éditeur officiel)
 ```
 
-- Auth : le tailnet d'abord, puis un mot de passe personnel unique
-  (cookie de session HttpOnly/Secure/SameSite) sur toutes les routes `/api/*`.
+- Auth : le tailnet d'abord, puis deux modes. Mot de passe personnel unique
+  (cookie de session HttpOnly/Secure/SameSite) : accès complet, clé Gemini du
+  serveur et compte Cookidoo. Ou clé Gemini personnelle fournie par
+  l'utilisateur (en-tête `X-Gemini-Api-Key`, stockée uniquement dans son
+  navigateur, jamais stockée ni journalisée côté serveur) : génération
+  uniquement, sur son quota ; les routes Cookidoo restent réservées à la
+  session mot de passe.
 - Aucun port ouvert sur Internet, jamais de Tailscale Funnel.
 - Inventaire et recettes sauvegardées : `localStorage` du navigateur pour
   cette phase. Synchro serveur (SQLite + volume) prévue en phase 2.

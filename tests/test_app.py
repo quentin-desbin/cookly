@@ -13,8 +13,10 @@ import httpx
 class FakeGemini:
     def __init__(self, recipe):
         self._recipe = recipe
+        self.api_keys = []
 
-    async def generate_recipes(self, inventory, craving):
+    async def generate_recipes(self, inventory, craving, *, api_key=None):
+        self.api_keys.append(api_key)
         return [self._recipe]
 
 
@@ -57,9 +59,11 @@ class FakeCookidooWeb:
 def make_client(settings, recipe):
     mcp = FakeMcp()
     web = FakeCookidooWeb()
-    app = create_app(settings, gemini=FakeGemini(recipe), mcp=mcp, cookidoo_web=web)
+    gemini = FakeGemini(recipe)
+    app = create_app(settings, gemini=gemini, mcp=mcp, cookidoo_web=web)
     client = TestClient(app)
     client.fake_web = web
+    client.fake_gemini = gemini
     return client, mcp
 
 
@@ -167,3 +171,76 @@ def test_gemini_client_parses_and_repairs(settings, recipe_dict):
 def test_mcp_client_is_real_class():
     # Guard against accidentally wiring the fake into production defaults.
     assert CookidooMcpClient is not None
+
+
+OWN_KEY = "cle-personnelle-test-0123456789"
+
+
+def test_generate_with_own_gemini_key(settings, recipe):
+    client, _ = make_client(settings, recipe)
+    # Sans session ni clé : 401. Clé au format invalide : 401.
+    assert client.post("/api/generate", json={"craving": "léger"}).status_code == 401
+    resp = client.post(
+        "/api/generate", json={"craving": "léger"}, headers={"X-Gemini-Api-Key": "trop court"}
+    )
+    assert resp.status_code == 401
+    # Clé personnelle valide : génération sur la clé de l'utilisateur.
+    resp = client.post(
+        "/api/generate", json={"craving": "léger"}, headers={"X-Gemini-Api-Key": OWN_KEY}
+    )
+    assert resp.status_code == 200
+    assert client.fake_gemini.api_keys == [OWN_KEY]
+    assert OWN_KEY not in resp.text  # jamais renvoyée au front
+
+
+def test_own_key_does_not_unlock_cookidoo(settings, recipe):
+    client, _ = make_client(settings, recipe)
+    headers = {"X-Gemini-Api-Key": OWN_KEY}
+    assert client.post("/api/cookidoo/search", json={}, headers=headers).status_code == 401
+    assert (
+        client.post(
+            "/api/cookidoo/create",
+            json={"recipe": VALID_RECIPE, "confirm": True},
+            headers=headers,
+        ).status_code
+        == 401
+    )
+    assert client.get("/api/cookidoo/health", headers=headers).status_code == 401
+    assert client.fake_web.created == []
+
+
+def test_session_mode_and_server_key_priority(settings, recipe):
+    client, _ = make_client(settings, recipe)
+    assert client.get("/api/session").json() == {"authenticated": False, "mode": None}
+    login(client)
+    assert client.get("/api/session").json() == {"authenticated": True, "mode": "server"}
+    # Connecté au serveur, une clé personnelle fournie est ignorée.
+    resp = client.post(
+        "/api/generate", json={"craving": "léger"}, headers={"X-Gemini-Api-Key": OWN_KEY}
+    )
+    assert resp.status_code == 200
+    assert client.fake_gemini.api_keys == [None]
+
+
+def test_gemini_own_key_refused_message(recipe_dict):
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.headers["x-goog-api-key"] == OWN_KEY
+        return httpx.Response(403, json={"error": {"message": "refusée"}})
+
+    import asyncio
+
+    from backend.gemini import GeminiError
+
+    client = GeminiClient(
+        "cle-serveur", "gemini-flash-lite-latest", transport=httpx.MockTransport(handler)
+    )
+    try:
+        asyncio.run(
+            client.generate_recipes(
+                [{"name": "Courgettes", "zone": "frigo"}], "", api_key=OWN_KEY
+            )
+        )
+        raise AssertionError("aurait dû lever GeminiError")
+    except GeminiError as exc:
+        assert "personnelle" in str(exc)
+        assert OWN_KEY not in str(exc)
