@@ -1,0 +1,238 @@
+"""Server-side Gemini recipe generation with schema validation and one repair."""
+
+from __future__ import annotations
+
+import json
+
+import httpx
+from pydantic import ValidationError
+
+from .models import Recipe
+
+GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+
+# JSON schema handed to Gemini (responseSchema). Mirrors backend.models.Recipe.
+RESPONSE_SCHEMA: dict = {
+    "type": "OBJECT",
+    "properties": {
+        "recipes": {
+            "type": "ARRAY",
+            "items": {
+                "type": "OBJECT",
+                "properties": {
+                    "title": {"type": "STRING"},
+                    "type": {"type": "STRING"},
+                    "cookidooSearchQuery": {"type": "STRING"},
+                    "description": {"type": "STRING"},
+                    "totalMinutes": {"type": "INTEGER"},
+                    "activeMinutes": {"type": "INTEGER"},
+                    "difficulty": {"type": "STRING"},
+                    "servings": {"type": "INTEGER"},
+                    "fridgeUsageSummary": {"type": "STRING"},
+                    "ingredients": {
+                        "type": "ARRAY",
+                        "items": {
+                            "type": "OBJECT",
+                            "properties": {
+                                "name": {"type": "STRING"},
+                                "quantity": {"type": "STRING"},
+                                "inFridge": {"type": "BOOLEAN"},
+                            },
+                            "required": ["name", "quantity", "inFridge"],
+                        },
+                    },
+                    "steps": {
+                        "type": "ARRAY",
+                        "items": {
+                            "type": "OBJECT",
+                            "properties": {
+                                "instruction": {"type": "STRING"},
+                                "settings": {
+                                    "type": "OBJECT",
+                                    "nullable": True,
+                                    "properties": {
+                                        "mode": {
+                                            "type": "STRING",
+                                            "enum": [
+                                                "manual", "dough", "browning", "steaming",
+                                                "turbo", "rice_cooker", "warm_up", "blend",
+                                            ],
+                                        },
+                                        "time": {"type": "INTEGER", "nullable": True},
+                                        "temperature": {"type": "STRING", "nullable": True},
+                                        "speed": {"type": "STRING", "nullable": True},
+                                        "reverse": {"type": "BOOLEAN", "nullable": True},
+                                        "power": {"type": "STRING", "nullable": True},
+                                        "pulses": {"type": "INTEGER", "nullable": True},
+                                        "accessory": {"type": "STRING", "nullable": True},
+                                    },
+                                    "required": ["mode"],
+                                },
+                                "ingredientLinks": {
+                                    "type": "ARRAY",
+                                    "items": {
+                                        "type": "OBJECT",
+                                        "properties": {
+                                            "text": {"type": "STRING"},
+                                            "ingredient": {"type": "STRING"},
+                                        },
+                                        "required": ["text", "ingredient"],
+                                    },
+                                },
+                            },
+                            "required": ["instruction", "ingredientLinks"],
+                        },
+                    },
+                    "chefTip": {"type": "STRING"},
+                },
+                "required": [
+                    "title", "type", "cookidooSearchQuery", "description",
+                    "totalMinutes", "activeMinutes", "difficulty", "servings",
+                    "fridgeUsageSummary", "ingredients", "steps", "chefTip",
+                ],
+            },
+        }
+    },
+    "required": ["recipes"],
+}
+
+PROMPT_TEMPLATE = """Tu es un chef expert du Thermomix TM7 et de l'écosystème Cookidoo.
+Inventaire disponible :
+- Ingrédients PRIORITAIRES à écouler en urgence : {priority}
+- Autres ingrédients disponibles : {normal}
+- Envie du moment / contraintes : {craving}
+
+Génère exactement 3 recettes variées et réalistes calibrées TM7 :
+- Au moins 1 de type "Style Cookidoo" avec une requête pertinente dans cookidooSearchQuery.
+- Les autres de type "Création sur-mesure", optimisées anti-gaspi.
+
+Règles strictes pour chaque recette :
+- ingredients : name sans quantité, quantity séparée (ex. "200 g", "1", "2 c. à soupe").
+  La ligne Cookidoo d'un ingrédient est "<quantity> <name>".
+- steps : instruction en français SANS écrire les réglages dans le texte (ils sont
+  dans settings), settings null pour une étape manuelle sans machine.
+- ingredientLinks : CHAQUE ingrédient de la liste doit être lié à au moins une étape.
+  text = les mots exacts présents dans instruction (ex. "les oignons"),
+  ingredient = la ligne complète exacte "<quantity> <name>".
+- settings.mode parmi manual, dough, browning, steaming, turbo, rice_cooker,
+  warm_up, blend. Limites TM7 :
+  manual : time en secondes (1 à 5940), temperature parmi 37,40,...,95,98,100,105,110,115,120
+    ou null, speed parmi soft,0.5,...,10 (max 6 si temperature), reverse booléen.
+  dough : time max 1200 s. browning : time max 1800 s, temperature 140 à 160 par 5,
+    power gentle ou intense. steaming : time max 5940 s, speed max 5,
+    accessory varoma, simmering_basket ou varoma_and_simmering_basket.
+  turbo : time 0.5, 1 ou 2, pulses 1 à 9. warm_up : temperature 37 à 90, speed.
+  blend : time 10 à 300 s, speed 6 à 8. rice_cooker : aucun autre champ.
+  N'inclus que les champs du mode choisi, les autres à null.
+- servings entier, activeMinutes <= totalMinutes.
+Réponds uniquement en JSON valide respectant le schéma."""
+
+
+class GeminiError(Exception):
+    """User-facing Gemini failure (message is safe to display)."""
+
+
+class GeminiClient:
+    def __init__(
+        self,
+        api_key: str,
+        model: str,
+        *,
+        timeout: float = 90.0,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        self._api_key = api_key
+        self._model = model
+        self._timeout = timeout
+        self._transport = transport
+
+    async def generate_recipes(
+        self, inventory: list[dict], craving: str
+    ) -> list[Recipe]:
+        priority = [f"{i['name']} ({i.get('zone', '')})" for i in inventory if i.get("priority")]
+        normal = [f"{i['name']} ({i.get('zone', '')})" for i in inventory if not i.get("priority")]
+        prompt = PROMPT_TEMPLATE.format(
+            priority=", ".join(priority) or "Aucun",
+            normal=", ".join(normal) or "Aucun",
+            craving=craving or "Aucune contrainte particulière, surprends-moi",
+        )
+        raw = await self._call(prompt)
+        try:
+            return _parse_recipes(raw)
+        except (ValueError, ValidationError) as first_error:
+            # One repair attempt, feeding the validation error back.
+            repair = (
+                f"{prompt}\n\nTa réponse précédente était invalide : {first_error}\n"
+                "Corrige-la et réponds uniquement avec le JSON corrigé, complet."
+            )
+            raw = await self._call(repair)
+            try:
+                return _parse_recipes(raw)
+            except (ValueError, ValidationError):
+                raise GeminiError(
+                    "Gemini a produit des recettes invalides deux fois de suite. Réessaie."
+                )
+
+    async def _call(self, prompt: str) -> str:
+        payload = {
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {
+                "temperature": 0.7,
+                "responseMimeType": "application/json",
+                "responseSchema": RESPONSE_SCHEMA,
+            },
+        }
+        try:
+            async with httpx.AsyncClient(
+                timeout=self._timeout, transport=self._transport
+            ) as client:
+                resp = await client.post(
+                    GEMINI_ENDPOINT.format(model=self._model),
+                    json=payload,
+                    headers={"x-goog-api-key": self._api_key},
+                )
+        except httpx.TimeoutException:
+            raise GeminiError("Gemini ne répond pas (délai dépassé). Réessaie.")
+        except httpx.HTTPError:
+            raise GeminiError("Gemini injoignable depuis q1. Vérifie la connexion du serveur.")
+        if resp.status_code in (400, 401, 403):
+            raise GeminiError("Clé Gemini refusée. Vérifie le secret gemini_api_key sur q1.")
+        if resp.status_code == 404:
+            raise GeminiError(
+                f"Modèle Gemini introuvable ({self._model}). Vérifie GEMINI_MODEL."
+            )
+        if resp.status_code == 429:
+            raise GeminiError("Quota Gemini atteint. Réessaie plus tard.")
+        if resp.status_code >= 400:
+            raise GeminiError(f"Erreur Gemini (HTTP {resp.status_code}).")
+        try:
+            data = resp.json()
+            return data["candidates"][0]["content"]["parts"][0]["text"]
+        except (ValueError, KeyError, IndexError, TypeError):
+            raise GeminiError("Réponse Gemini vide ou illisible.")
+
+
+def _parse_recipes(raw: str) -> list[Recipe]:
+    data = json.loads(raw)
+    items = data.get("recipes") if isinstance(data, dict) else None
+    if not isinstance(items, list) or not items:
+        raise ValueError("aucune recette dans la réponse")
+    recipes = []
+    for item in items:
+        item = _clean_settings(item)
+        recipes.append(Recipe.model_validate(item))
+    return recipes
+
+
+def _clean_settings(item: dict) -> dict:
+    """Drop null fields Gemini emits for settings modes that don't use them."""
+    if not isinstance(item, dict):
+        return item
+    for step in item.get("steps", []) or []:
+        if isinstance(step, dict) and isinstance(step.get("settings"), dict):
+            step["settings"] = {
+                k: v for k, v in step["settings"].items() if v is not None
+            }
+            if step["settings"].get("mode") == "manual":
+                step["settings"].setdefault("reverse", False)
+    return item

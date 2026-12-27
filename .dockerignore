@@ -1,0 +1,15 @@
+.git
+.github
+.env
+.env.*
+!.env.example
+secrets/
+private/
+tests/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+README.md
+deploy.sh
+compose.yaml
