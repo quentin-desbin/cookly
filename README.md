@@ -48,7 +48,7 @@ mkdir -p /opt/thermo-frigo/private
 chmod 700 /opt/thermo-frigo/private
 cd /opt/thermo-frigo/private
 
-# 3. Créer chaque secret (fichiers 600, sans retour à la ligne superflu)
+# 3. Créer chaque secret (sans retour à la ligne superflu)
 umask 077
 printf '%s' 'TA_CLE_GEMINI'            > gemini_api_key
 printf '%s' 'TON_MOT_DE_PASSE_APP'     > app_password
@@ -59,10 +59,18 @@ COOKIDOO_EMAIL=ton-email-cookidoo
 COOKIDOO_PASSWORD=ton-mot-de-passe-cookidoo-unique
 COOKIDOO_MCP_TOKEN=$(cat mcp_token)
 EOF
-chmod 600 gemini_api_key app_password session_secret mcp_token cookidoo.env
+chmod 644 gemini_api_key app_password session_secret mcp_token
+chmod 600 cookidoo.env
 ```
 
 Notes secrets :
+
+- Les quatre fichiers lus par l’app sont en `644` : le conteneur tourne en
+  utilisateur non-root (uid 10001) et Compose monte les secrets tels quels,
+  en `600` il ne peut pas les lire (`missing_secrets` dans `/healthz`).
+  La protection sur l’hôte vient du répertoire `private/` en `700`, qui
+  bloque tout autre utilisateur de q1. `cookidoo.env` reste en `600` car
+  c’est Compose, avec ton utilisateur, qui le lit.
 
 - `cookidoo.env` : **aucun guillemet** autour des valeurs (Docker les prend
   littéralement). Le jeton doit être identique à celui du fichier `mcp_token`.
@@ -131,7 +139,7 @@ Attention : après un rollback manuel, le checkout n'est plus sur le dernier
 (phase 2 : volume SQLite à inclure dans la sauvegarde).
 
 Restauration : réinstaller q1 (étapes ci-dessus), restaurer `private/`
-avec les permissions `700`/`600`, `docker compose up -d --build`,
+avec les permissions `700` (répertoire), `644` (secrets app) et `600` (`cookidoo.env`), `docker compose up -d --build`,
 `tailscale serve --bg 18080`.
 
 ## Développement local

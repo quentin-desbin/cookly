@@ -1,7 +1,7 @@
 # ThermoFrigo on q1 — app + Cookidoo MCP, exposed only via Tailscale Serve.
 #
 # Secrets live OUTSIDE the repo, in ${THERMOFRIGO_PRIVATE_DIR}
-# (default /opt/thermo-frigo/private, directory 700, files 600):
+# (default /opt/thermo-frigo/private, directory 700, app secret files 644 (non-root container), cookidoo.env 600):
 #   gemini_api_key   app_password   session_secret   mcp_token
 #   cookidoo.env     (COOKIDOO_EMAIL / COOKIDOO_PASSWORD / COOKIDOO_MCP_TOKEN,
 #                     no quotes around values; token identical to mcp_token)
