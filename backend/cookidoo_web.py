@@ -347,7 +347,10 @@ class CookidooWebClient:
         response = await self._request("POST", CREATED_RECIPES, {"recipeName": recipe.title})
         if response.status_code >= 400:
             raise CookidooWebError(
-                f"Création Cookidoo refusée (HTTP {response.status_code}) "
+                "Limite quotidienne de création de recettes Cookidoo atteinte "
+                "(HTTP 429) : rien n'a été créé, réessaie demain."
+                if response.status_code == 429
+                else f"Création Cookidoo refusée (HTTP {response.status_code}) "
                 "avant même le brouillon : rien n'a été créé, tu peux réessayer."
             )
         try:
