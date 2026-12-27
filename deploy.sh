@@ -10,7 +10,7 @@ set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PRIVATE_DIR="${THERMOFRIGO_PRIVATE_DIR:-/opt/thermo-frigo/private}"
-HEALTH_URL="http://127.0.0.1:8080/healthz"
+HEALTH_URL="http://127.0.0.1:18080/healthz"
 export THERMOFRIGO_PRIVATE_DIR="$PRIVATE_DIR"
 
 log() { printf '[deploy] %s\n' "$*"; }

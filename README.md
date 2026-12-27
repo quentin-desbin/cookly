@@ -19,7 +19,7 @@ liés aux étapes, donc balance du TM7 déclenchée en cuisine guidée.
 ```text
 Téléphone / desktop (VPN Tailscale actif)
   → https://q1.<tailnet>.ts.net        (Tailscale Serve, HTTPS, tailnet only)
-      → 127.0.0.1:8080 sur q1
+      → 127.0.0.1:18080 sur q1
           └─ conteneur app (FastAPI : front statique + API, clé Gemini serveur)
                → réseau interne Docker uniquement, jeton Bearer
                    └─ conteneur cookidoo-mcp (image officielle épinglée 2.3.1,
@@ -74,14 +74,14 @@ Notes secrets :
 # 4. Premier démarrage
 cd /opt/thermo-frigo/repo
 docker compose up -d --build
-curl -fsS http://127.0.0.1:8080/healthz
+curl -fsS http://127.0.0.1:18080/healthz
 
 # 5. Exposer via Tailscale Serve (tailnet uniquement, jamais Funnel)
-tailscale serve --bg 8080
+tailscale serve --bg 18080
 tailscale serve status
 
 # 6. Vérifier qu'aucun port applicatif n'écoute sur l'interface publique
-ss -tlnp | grep 8080   # doit montrer 127.0.0.1:8080 uniquement
+ss -tlnp | grep 18080   # doit montrer 127.0.0.1:18080 uniquement
 ```
 
 Ouvre ensuite `https://q1.<ton-tailnet>.ts.net` depuis ton téléphone, VPN
@@ -132,7 +132,7 @@ Attention : après un rollback manuel, le checkout n'est plus sur le dernier
 
 Restauration : réinstaller q1 (étapes ci-dessus), restaurer `private/`
 avec les permissions `700`/`600`, `docker compose up -d --build`,
-`tailscale serve --bg 8080`.
+`tailscale serve --bg 18080`.
 
 ## Développement local
 
