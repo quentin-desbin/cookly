@@ -505,6 +505,41 @@
         </div>
     </div>
 
+    <!-- MODALE : RECHERCHE COOKIDOO DIRECTE -->
+    <div id="modal-cookidoo-search" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h3 class="font-bold text-base text-slate-900 dark:text-white">Recettes Cookidoo</h3>
+                <button onclick="closeModal('modal-cookidoo-search')" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="px-6 py-5 max-h-[70vh] overflow-y-auto">
+                <div id="cookidoo-search-results" class="text-sm text-slate-700 dark:text-slate-200 whitespace-pre-wrap break-words">Recherche sur Cookidoo…</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODALE : CRÉATION COOKIDOO DIRECTE (RÉCAPITULATIF + CONFIRMATION) -->
+    <div id="modal-cookidoo-create" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h3 class="font-bold text-base text-slate-900 dark:text-white">Créer dans Cookidoo</h3>
+                <button onclick="closeModal('modal-cookidoo-create')" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="px-6 py-5 space-y-4">
+                <p class="text-sm text-slate-600 dark:text-slate-300">Cette recette sera créée dans « Mes créations » de ton compte Cookidoo, ingrédients liés aux étapes pour la balance du TM7.</p>
+                <div id="cookidoo-create-recap" class="rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-4 py-3 text-slate-700 dark:text-slate-200 max-h-[50vh] overflow-y-auto"></div>
+                <div class="flex items-center justify-end gap-3">
+                    <button onclick="closeModal('modal-cookidoo-create')" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Annuler</button>
+                    <button id="cookidoo-create-confirm-btn" onclick="confirmCreateCookidoo()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-semibold transition-colors">Créer dans Cookidoo</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- ===================================================================== -->
     <!-- MODALE 4 : ASSISTANT EXPORT COOKIDOO "MES CRÉATIONS" (1 PAR 1 + JSON) -->
     <!-- ===================================================================== -->
