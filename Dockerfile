@@ -9,8 +9,11 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY backend ./backend
-COPY index.html ./index.html
+# --chmod: the app runs as uid 10001; build-context file modes must not
+# leak into the image (e.g. a checkout pulled under umask 077 gives 600
+# files the app cannot read, index.html included).
+COPY --chmod=755 backend ./backend
+COPY --chmod=644 index.html ./index.html
 
 RUN useradd --system --no-create-home --uid 10001 thermo
 USER thermo
