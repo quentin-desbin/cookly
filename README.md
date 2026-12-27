@@ -98,14 +98,15 @@ docker compose up -d --build
 curl -fsS http://127.0.0.1:18080/healthz
 
 # 5. Exposer via Tailscale Serve (tailnet uniquement, jamais Funnel)
-tailscale serve --bg 18080
+# Sous un chemin dédié, pour laisser la racine du tailnet libre :
+tailscale serve --bg --set-path /thermo-frigo 18080
 tailscale serve status
 
 # 6. Vérifier qu'aucun port applicatif n'écoute sur l'interface publique
 ss -tlnp | grep 18080   # doit montrer 127.0.0.1:18080 uniquement
 ```
 
-Ouvre ensuite `https://q1.<ton-tailnet>.ts.net` depuis ton téléphone, VPN
+Ouvre ensuite `https://q1.<ton-tailnet>.ts.net/thermo-frigo/` depuis ton téléphone, VPN
 Tailscale actif, et connecte-toi avec le mot de passe de l'app.
 
 **ACL Tailscale** : vérifie que seuls tes appareils peuvent joindre q1 sur ce
@@ -154,7 +155,7 @@ Attention : après un rollback manuel, le checkout n'est plus sur le dernier
 
 Restauration : réinstaller q1 (étapes ci-dessus), restaurer `private/`
 avec les permissions `700` (répertoire), `644` (secrets app) et `600` (`cookidoo.env`), `docker compose up -d --build`,
-`tailscale serve --bg 18080`.
+`tailscale serve --bg --set-path /thermo-frigo 18080`.
 
 ## Développement local
 
