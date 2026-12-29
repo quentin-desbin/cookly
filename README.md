@@ -1,57 +1,207 @@
 # ThermoFrigo TM7 🥘
 
-**Reverse-recipe finder & Cookidoo bridge for Thermomix® TM7.**  
-Turn whatever is sitting in your fridge, freezer, or pantry into calibrated Thermomix TM7 recipes—and push them straight to your kitchen workflow without tedious manual typing.
+**Assistant recettes anti-gaspi pour Thermomix® TM7, avec intégration Cookidoo directe.**
 
----
+Application personnelle auto-hébergée sur le serveur dédié **q1**, accessible
+uniquement via **Tailscale** : inventaire frigo/congélateur/placard, génération
+de recettes TM7 par Gemini côté serveur, recherche Cookidoo et création de
+recettes dans « Mes créations » — ingrédients liés aux étapes, donc balance
+du TM7 déclenchée en cuisine guidée. La recherche et la validation des
+réglages TM7 passent par le MCP
+[herp75/mcp-cookidoo](https://github.com/herp75/mcp-cookidoo) ; l'écriture
+passe par un client maison en session web (voir « Limites connues »).
 
-## ✨ Features
+> La version GitHub Pages historique (single-page, clé Gemini dans le
+> navigateur) reste sur `main` tant que cette version n'est pas validée.
+> Cette branche (`q1-backend`) ajoute le backend ; une fois mergée, l'app
+> n'est plus utilisable depuis GitHub Pages, uniquement depuis q1 via le VPN.
 
-- **Smart Inventory & Anti-Waste Priority (`🔥`)**: Track ingredients across your **Fridge**, **Freezer**, and **Pantry** (persisted locally in your browser). Flag expiring items as *Priority* so recipes use them first.
-- **Craving & Constraint Matching**: Specify what you feel like eating (e.g., *under 25 min*, *all-in-one Varoma*, *comforting*, *light*) alongside your inventory.
-- **TM7-Calibrated Recipe Generation**: Powered by Google Gemini (`gemini-2.5-flash`), generating both **Cookidoo-style classics** and **custom creations** complete with exact TM7 dial settings (time, temperature up to `120°C` / `Varoma`, reverse blade direction `🔄`, speed/modes, and accessories).
-- **Cookidoo® Workflow Bridges**:
-  - **Direct Cookidoo Search**: 1-click search pre-filled on Cookidoo to add official recipes to *My Week* and sync directly to your TM7 screen.
-  - **1-by-1 Copy-Paste Assistant ("Created Recipes")**: Splits the title, servings, every ingredient, and every step into an auto-advancing queue—just click *Copy* (or press `Enter`) and chain `Ctrl+V` / `Cmd+V` into Cookidoo.
-  - **DOM Auto-Fill Bookmarklet / Script**: Copies structured recipe JSON and injects ingredients and steps directly into the Cookidoo *Created Recipes* form.
-- **Built-in TM7 Guided Cooking Mode**: Full-screen kitchen view with virtual TM7 dial readouts, interactive ingredient checklist, built-in step countdown timer with audio chime, and **Screen Wake Lock** support so your screen stays awake while cooking.
-- **Zero-Backend URL Sharing**: Share any generated recipe via a self-contained `#recipe=...` URL hash—no database required.
-- **Installable PWA & Native Theme**: Dynamically generates a Web App Manifest and high-res icons (`192×192` & `512×512`) on the fly for **Add to Home Screen** on iOS, Android, and Desktop, with automatic Light/Dark mode support.
+## Architecture
 
----
+```text
+Téléphone / desktop (VPN Tailscale actif)
+  → https://q1.<tailnet>.ts.net        (Tailscale Serve, HTTPS, tailnet only)
+      → 127.0.0.1:18080 sur q1
+          └─ conteneur app (FastAPI : front statique + API, clé Gemini serveur)
+               ├─→ réseau interne Docker uniquement, jeton Bearer
+               │    └─ conteneur cookidoo-mcp (image officielle épinglée 2.3.1,
+               │       aucun port publié, identifiants Cookidoo hors repo)
+               └─→ cookidoo.fr en session web cookie (écriture des recettes,
+                   PATCH partiels comme l'éditeur officiel)
+```
 
-## 🚀 Quick Deploy on GitHub Pages
+- Auth : le tailnet d'abord, puis deux modes. Mot de passe personnel unique
+  (cookie de session HttpOnly/Secure/SameSite) : accès complet, clé Gemini du
+  serveur et compte Cookidoo. Ou clé Gemini personnelle fournie par
+  l'utilisateur (en-tête `X-Gemini-Api-Key`, stockée uniquement dans son
+  navigateur, jamais stockée ni journalisée côté serveur) : génération
+  uniquement, sur son quota ; les routes Cookidoo restent réservées à la
+  session mot de passe.
+- Aucun port ouvert sur Internet, jamais de Tailscale Funnel.
+- Inventaire et recettes sauvegardées : `localStorage` du navigateur pour
+  cette phase. Synchro serveur (SQLite + volume) prévue en phase 2.
 
-ThermoFrigo TM7 is built as a **single self-contained `index.html` file** with zero build steps or server dependencies.
+## Installation sur q1
 
-1. **Fork or create a new public repository** on GitHub.
-2. Upload **`index.html`** to the root of your repository.
-3. Go to **Settings → Pages**:
-   - Under **Build and deployment**, select **Deploy from a branch**.
-   - Choose **`main`** (or `master`) and **`/ (root)`**, then click **Save**.
-4. Open your live `https://<username>.github.io/<repo-name>/` URL!
+Prérequis : Docker + Compose, Tailscale connecté, `git`, `curl`, `flock`.
 
----
+```bash
+# 1. Cloner (repo public, aucun identifiant requis)
+sudo mkdir -p /opt/thermo-frigo
+sudo chown "$USER" /opt/thermo-frigo
+git clone https://github.com/quentin-desbin/thermo-frigo.git /opt/thermo-frigo/repo
+cd /opt/thermo-frigo/repo
 
-## 🔑 API Key Setup (BYOK — Bring Your Own Key)
+# 2. Créer le répertoire privé des secrets (hors repo)
+mkdir -p /opt/thermo-frigo/private
+chmod 700 /opt/thermo-frigo/private
+cd /opt/thermo-frigo/private
 
-Because GitHub Pages hosts static files, recipe generation runs directly from your browser using the **Google Gemini API**:
+# 3. Créer chaque secret (sans retour à la ligne superflu)
+umask 077
+printf '%s' 'TA_CLE_GEMINI'            > gemini_api_key
+printf '%s' 'TON_MOT_DE_PASSE_APP'     > app_password
+openssl rand -hex 32                   > session_secret
+openssl rand -hex 32                   > mcp_token
+printf '%s' 'ton-email-cookidoo'       > cookidoo_email
+printf '%s' 'ton-mot-de-passe-cookidoo-unique' > cookidoo_password
+cat > cookidoo.env <<EOF
+COOKIDOO_EMAIL=ton-email-cookidoo
+COOKIDOO_PASSWORD=ton-mot-de-passe-cookidoo-unique
+COOKIDOO_MCP_TOKEN=$(cat mcp_token)
+EOF
+chmod 644 gemini_api_key app_password session_secret mcp_token cookidoo_email cookidoo_password
+chmod 600 cookidoo.env
+```
 
-1. Get a free API key from [Google AI Studio](https://aistudio.google.com/).
-2. Open your deployed ThermoFrigo app and click the **Key icon (`🔑`)** in the top-right header.
-3. Paste your key and click **Save**.
+Notes secrets :
 
-> **Privacy Note:** Your API key, fridge inventory, and saved recipes are stored **exclusively in your browser's `localStorage`** and are never sent to any third-party server other than Google's Gemini API endpoint.
+- Les six fichiers lus par l’app sont en `644` : le conteneur tourne en
+  utilisateur non-root (uid 10001) et Compose monte les secrets tels quels,
+  en `600` il ne peut pas les lire (`missing_secrets` dans `/healthz`).
+  La protection sur l’hôte vient du répertoire `private/` en `700`, qui
+  bloque tout autre utilisateur de q1. `cookidoo.env` reste en `600` car
+  c’est Compose, avec ton utilisateur, qui le lit.
 
----
+- `cookidoo.env` : **aucun guillemet** autour des valeurs (Docker les prend
+  littéralement). Le jeton doit être identique à celui du fichier `mcp_token`.
+- `cookidoo_email` / `cookidoo_password` : mêmes valeurs que dans
+  `cookidoo.env`, mais en fichiers secrets pour l'app. Ils servent à
+  l'écriture des recettes en session web : constaté le 2026-12-27, le PATCH
+  complet du MCP (`upload_custom_recipe`) est refusé en 400 par
+  cookidoo.fr (recettes créées vides), alors que les PATCH partiels de
+  l'éditeur web, en session cookie, passent. L'app réplique donc l'éditeur
+  (`backend/cookidoo_web.py`) ; le MCP garde recherche et validation TM7.
+- Mot de passe Cookidoo **unique**, dédié à ce compte (pas de réutilisation).
+- Ne jamais committer ces fichiers : `.gitignore`/`.dockerignore` les couvrent,
+  et ils vivent hors du checkout de toute façon.
 
-## 📲 Installing as a Mobile / Tablet App (PWA)
+```bash
+# 4. Premier démarrage
+# L'image app est privée sur GHCR : connexion unique avec un PAT classique
+# GitHub limité à read:packages (créé dans GitHub > Settings > Developer
+# settings, jamais dans le chat ni dans le repo) :
+#   echo <PAT> | docker login ghcr.io -u quentin-desbin --password-stdin
+# Vérifier ensuite dans GitHub > Packages > thermo-frigo que la visibilité
+# est bien "Private" (défaut à la première publication, ne jamais passer
+# en public : le passage public est irréversible).
+cd /opt/thermo-frigo/repo
+docker compose pull app
+docker compose up -d
+# Sans accès au registre, build local de secours :
+# docker compose -f compose.yaml -f compose.build.yaml up -d --build
+curl -fsS http://127.0.0.1:18080/healthz
 
-- **iPhone / iPad (Safari)**: Open your GitHub Pages link, tap **Share** (`↑`), and select **Add to Home Screen**.
-- **Android / Chrome / Edge**: Click the **📲 Install app** button in the header (or use the browser address bar install icon).
+# 5. Exposer via Tailscale Serve (tailnet uniquement, jamais Funnel)
+# Sous un chemin dédié, pour laisser la racine du tailnet libre :
+tailscale serve --bg --set-path /thermo-frigo 18080
+tailscale serve status
 
----
+# 6. Vérifier qu'aucun port applicatif n'écoute sur l'interface publique
+ss -tlnp | grep 18080   # doit montrer 127.0.0.1:18080 uniquement
+```
 
-## ⚠️ Disclaimer
+Ouvre ensuite `https://q1.<ton-tailnet>.ts.net/thermo-frigo/` depuis ton téléphone, VPN
+Tailscale actif, et connecte-toi avec le mot de passe de l'app.
 
-*ThermoFrigo TM7 is an independent, community-made companion tool and is not affiliated with, endorsed, or sponsored by Vorwerk or Cookidoo®.*
+**ACL Tailscale** : vérifie que seuls tes appareils peuvent joindre q1 sur ce
+service. Serve ne contourne pas les ACL, mais ne les remplace pas non plus.
+
+## Déploiement / mise à jour (manuel, mode pull)
+
+Pas de runner GitHub self-hosted (repo public), pas de timer : q1 tire les
+mises à jour quand tu le décides, en une commande SSH.
+
+```bash
+ssh q1 bash /opt/thermo-frigo/repo/deploy.sh
+```
+
+L'image app est construite par la CI GitHub (runners hébergés) à chaque push
+sur `main` et publiée en **privé** sur GHCR (`latest` + `sha-<commit>`).
+`deploy.sh` : verrou anti-double-déploiement, refus si checkout sale ou
+branche ≠ `main`, `git fetch` + fast-forward de `main`, `docker compose pull`
+(app + MCP) + `up -d` sans build sur q1, healthcheck `/healthz`,
+**rollback automatique** à l'image précédente si le healthcheck échoue.
+
+Rollback manuel si besoin :
+
+```bash
+cd /opt/thermo-frigo/repo
+git log --oneline -5
+THERMOFRIGO_TAG=sha-<commit-précédent> docker compose up -d app
+```
+
+Attention : après un rollback manuel, le checkout n'est plus sur le dernier
+`main` ; le prochain `deploy.sh` le remettra à jour en fast-forward.
+
+## Rotation des secrets
+
+1. Remplacer le fichier concerné dans `/opt/thermo-frigo/private/`
+   (pour le jeton MCP : mettre à jour `mcp_token` **et** `cookidoo.env` ;
+   pour le mot de passe Cookidoo : `cookidoo_password` **et** `cookidoo.env`).
+2. `cd /opt/thermo-frigo/repo && docker compose up -d --force-recreate`
+3. Vérifier `/healthz` et une recherche Cookidoo.
+
+## Sauvegarde
+
+À sauvegarder, chiffré et hors de q1 : le répertoire
+`/opt/thermo-frigo/private/` (secrets). Le code est sur GitHub. L'inventaire
+étant en `localStorage`, exporte-le depuis le navigateur si tu y tiens
+(phase 2 : volume SQLite à inclure dans la sauvegarde).
+
+Restauration : réinstaller q1 (étapes ci-dessus), restaurer `private/`
+avec les permissions `700` (répertoire), `644` (secrets app) et `600` (`cookidoo.env`), `docker login ghcr.io` puis `docker compose pull app && docker compose up -d`,
+`tailscale serve --bg --set-path /thermo-frigo 18080`.
+
+## Développement local
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env   # remplir, jamais committer
+python -m pytest -q    # Gemini et MCP mockés, aucun appel réel
+```
+
+CI : GitHub Actions sur runners hébergés uniquement (tests + validation
+Compose + publication de l'image privée GHCR sur `main`). Aucun déploiement
+depuis la CI : q1 tire l'image quand tu lances `deploy.sh`.
+
+## Limites connues
+
+- Le MCP Cookidoo et le client d'écriture maison utilisent l'API privée de
+  Cookidoo, non officielle : elle peut casser à chaque changement du site,
+  et son usage peut être contraire aux conditions de Cookidoo. À tes risques.
+- Écriture Cookidoo : session web cookie + PATCH partiels comme l'éditeur
+  officiel, car le PATCH complet du MCP est refusé en 400 par cookidoo.fr
+  (constaté le 2026-12-27 sur compte fr-FR). Si Cookidoo change son login
+  ou son éditeur, la création cassera proprement avec un message en français
+  et l'identifiant du brouillon éventuel, sans doublon silencieux.
+- Accès uniquement VPN Tailscale actif ; q1 en panne = app en panne.
+- La connexion Cookidoo depuis l'IP de q1 est à valider au premier déploiement.
+- Chaque clic « Créer dans Cookidoo » crée une nouvelle recette (pas de
+  déduplication) : le récapitulatif de confirmation est là pour ça.
+
+## Disclaimer
+
+*ThermoFrigo TM7 is an independent, community-made companion tool and is not
+affiliated with, endorsed, or sponsored by Vorwerk or Cookidoo®.*

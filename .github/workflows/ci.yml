@@ -1,0 +1,39 @@
+name: CI
+
+# Hosted runners only. This repo is public: never add a self-hosted runner,
+# and never deploy from CI. Deployment is a manual pull on q1 (deploy.sh).
+on:
+  push:
+    branches: [main, q1-backend]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+      - name: Run tests (Gemini and Cookidoo MCP mocked)
+        run: python -m pytest -q
+      - name: Validate compose file syntax
+        env:
+          THERMOFRIGO_PRIVATE_DIR: /tmp/thermo-private
+        run: |
+          mkdir -p /tmp/thermo-private
+          for f in gemini_api_key app_password session_secret mcp_token cookidoo.env; do
+            touch "/tmp/thermo-private/$f"
+          done
+          docker compose config --quiet
+      - name: Check no secret-like files are tracked
+        run: |
+          if git ls-files | grep -E '(^|/)(\.env$|secrets/|private/)'; then
+            echo "Secret-like file tracked in git" >&2
+            exit 1
+          fi

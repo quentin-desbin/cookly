@@ -1,0 +1,6 @@
+# Local build fallback (no registry pull):
+#   docker compose -f compose.yaml -f compose.build.yaml up -d --build
+services:
+  app:
+    build: .
+    image: thermo-frigo:local
