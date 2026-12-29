@@ -1,0 +1,34 @@
+name: Publish private image
+
+# Builds the app image on hosted runners and pushes it to GHCR.
+# The package is private by default on first publish and must stay private:
+# q1 pulls it with a classic PAT (read:packages). Never make it public.
+# No self-hosted runner, no deployment from CI: q1 pulls manually (deploy.sh).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push (latest + sha tag for rollback)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/quentin-desbin/thermo-frigo:latest
+            ghcr.io/quentin-desbin/thermo-frigo:sha-${{ github.sha }}
