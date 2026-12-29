@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 
 import httpx
@@ -145,11 +146,13 @@ class GeminiClient:
         *,
         timeout: float = 90.0,
         transport: httpx.AsyncBaseTransport | None = None,
+        retry_delays: tuple[float, ...] = (2.0, 5.0, 10.0),
     ) -> None:
         self._api_key = api_key
         self._model = model
         self._timeout = timeout
         self._transport = transport
+        self._retry_delays = retry_delays
 
     async def generate_recipes(
         self, inventory: list[dict], craving: str, *, api_key: str | None = None
@@ -191,19 +194,29 @@ class GeminiClient:
                 "responseSchema": RESPONSE_SCHEMA,
             },
         }
-        try:
-            async with httpx.AsyncClient(
-                timeout=self._timeout, transport=self._transport
-            ) as client:
-                resp = await client.post(
-                    GEMINI_ENDPOINT.format(model=self._model),
-                    json=payload,
-                    headers={"x-goog-api-key": api_key},
+        # 503/500 = modèle surchargé côté Google (fréquent sur flash-lite) :
+        # réessais automatiques avec backoff avant d'abandonner.
+        resp = None
+        for attempt in range(len(self._retry_delays) + 1):
+            try:
+                async with httpx.AsyncClient(
+                    timeout=self._timeout, transport=self._transport
+                ) as client:
+                    resp = await client.post(
+                        GEMINI_ENDPOINT.format(model=self._model),
+                        json=payload,
+                        headers={"x-goog-api-key": api_key},
+                    )
+            except httpx.TimeoutException:
+                raise GeminiError("Gemini ne répond pas (délai dépassé). Réessaie.")
+            except httpx.HTTPError:
+                raise GeminiError(
+                    "Gemini injoignable depuis q1. Vérifie la connexion du serveur."
                 )
-        except httpx.TimeoutException:
-            raise GeminiError("Gemini ne répond pas (délai dépassé). Réessaie.")
-        except httpx.HTTPError:
-            raise GeminiError("Gemini injoignable depuis q1. Vérifie la connexion du serveur.")
+            if resp.status_code not in (500, 502, 503, 504):
+                break
+            if attempt < len(self._retry_delays):
+                await asyncio.sleep(self._retry_delays[attempt])
         if resp.status_code in (400, 401, 403):
             if own_key:
                 raise GeminiError(
@@ -217,6 +230,12 @@ class GeminiClient:
             )
         if resp.status_code == 429:
             raise GeminiError("Quota Gemini atteint. Réessaie plus tard.")
+        if resp.status_code in (500, 502, 503, 504):
+            raise GeminiError(
+                "Gemini est surchargé en ce moment (HTTP "
+                f"{resp.status_code}, {len(self._retry_delays) + 1} essais). "
+                "Réessaie dans une minute."
+            )
         if resp.status_code >= 400:
             raise GeminiError(f"Erreur Gemini (HTTP {resp.status_code}).")
         try:

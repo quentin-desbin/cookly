@@ -244,3 +244,31 @@ def test_gemini_own_key_refused_message(recipe_dict):
     except GeminiError as exc:
         assert "personnelle" in str(exc)
         assert OWN_KEY not in str(exc)
+
+
+def test_gemini_503_retried_then_succeeds(recipe_dict):
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        if len(calls) < 3:
+            return httpx.Response(503, json={"error": {"message": "overloaded"}})
+        text = json.dumps({"recipes": [recipe_dict]})
+        return httpx.Response(
+            200,
+            json={"candidates": [{"content": {"parts": [{"text": text}]}}]},
+        )
+
+    import asyncio
+
+    client = GeminiClient(
+        "cle-test",
+        "gemini-flash-lite-latest",
+        transport=httpx.MockTransport(handler),
+        retry_delays=(0, 0),
+    )
+    recipes = asyncio.run(
+        client.generate_recipes([{"name": "Courgettes", "zone": "frigo"}], "")
+    )
+    assert len(calls) == 3
+    assert recipes[0].title == VALID_RECIPE["title"]
