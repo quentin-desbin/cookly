@@ -20,7 +20,7 @@ die() { printf '[deploy] ERREUR: %s\n' "$*" >&2; exit 1; }
 cd "$REPO_DIR"
 
 # One deployment at a time.
-exec 9>"$REPO_DIR/.deploy.lock"
+exec 9>"/tmp/thermo-frigo-deploy.lock"
 flock -n 9 || die "un déploiement est déjà en cours"
 
 command -v git >/dev/null || die "git introuvable"
