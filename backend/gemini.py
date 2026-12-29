@@ -114,6 +114,11 @@ Règles strictes pour chaque recette :
 - ingredientLinks : CHAQUE ingrédient de la liste doit être lié à au moins une étape.
   text = les mots exacts présents dans instruction (ex. "les oignons"),
   ingredient = la ligne complète exacte "<quantity> <name>".
+- Toute quantité dosée dans une étape (ex. "600 g d'eau" pour le Varoma) doit
+  correspondre à un ingrédient de la liste, lié à cette étape : l'eau, le sel,
+  l'huile et les autres basiques comptent comme des ingrédients à part entière,
+  même s'ils ne viennent pas du frigo. N'écris jamais une quantité dans une
+  étape sans l'ingrédient lié correspondant.
 - settings.mode parmi manual, dough, browning, steaming, turbo, rice_cooker,
   warm_up, blend. Limites TM7 :
   manual : time en secondes (1 à 5940), temperature parmi 37,40,...,95,98,100,105,110,115,120

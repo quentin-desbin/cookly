@@ -28,6 +28,24 @@ def test_unlinked_ingredient_rejected(recipe_dict):
         Recipe.model_validate(recipe_dict)
 
 
+def test_quantity_in_step_without_ingredient_rejected(recipe_dict):
+    # Cas réel TM7 (2026-12-29) : "600 g d'eau" dosés dans l'étape Varoma
+    # mais eau absente de la liste, donc balance jamais déclenchée pour elle.
+    recipe_dict["ingredients"] = [
+        i for i in recipe_dict["ingredients"] if i["name"] != "eau"
+    ]
+    recipe_dict["steps"][2]["instruction"] = (
+        "Ajouter 600 g d'eau dans le bol, puis le riz arborio et les courgettes."
+    )
+    recipe_dict["steps"][2]["ingredientLinks"] = [
+        link
+        for link in recipe_dict["steps"][2]["ingredientLinks"]
+        if link["ingredient"] != "800 g eau"
+    ]
+    with pytest.raises(ValidationError, match="sans ingrédient lié"):
+        Recipe.model_validate(recipe_dict)
+
+
 def test_link_text_must_be_in_instruction(recipe_dict):
     recipe_dict["steps"][0]["ingredientLinks"][0]["text"] = "les échalotes"
     with pytest.raises(ValidationError):

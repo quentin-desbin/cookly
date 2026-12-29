@@ -6,6 +6,7 @@ settings and ingredient links, so the TM7 scale triggers in guided cooking.
 
 from __future__ import annotations
 
+import re
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -127,6 +128,13 @@ class RecipeStep(BaseModel):
         return self
 
 
+# Measured quantities in step text: "600 g", "1,5 kg", "250 ml", "2 c. à soupe".
+_QUANTITY_RE = re.compile(
+    r"\d+(?:[.,]\d+)?\s*(?:kg|g|mg|ml|cl|dl|l|c\.\s*à\s*(?:soupe|café|thé))\b",
+    re.IGNORECASE,
+)
+
+
 class Recipe(BaseModel):
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
@@ -161,6 +169,24 @@ class Recipe(BaseModel):
             # Non-negotiable: every ingredient must be linked to a step so the
             # TM7 scale triggers in guided cooking.
             raise ValueError(f"Ingrédients non liés à une étape : {missing}")
+        # Reverse check: a measured quantity written in a step (e.g.
+        # "600 g d'eau") must belong to a linked ingredient, otherwise the
+        # scale never triggers for it. Gemini likes to omit water and other
+        # staples from the ingredient list while still dosing them in steps.
+        for step in self.steps:
+            covered: list[tuple[int, int]] = []
+            for link in step.ingredient_links:
+                for needle in (link.text, link.ingredient):
+                    start = step.instruction.find(needle)
+                    if start >= 0:
+                        covered.append((start, start + len(needle)))
+            for match in _QUANTITY_RE.finditer(step.instruction):
+                if not any(s <= match.start() < e for s, e in covered):
+                    raise ValueError(
+                        "Quantité dans une étape sans ingrédient lié "
+                        f"(ajoute-la à la liste et lie-la) : {match.group(0)!r} "
+                        f"dans {step.instruction!r}"
+                    )
         return self
 
     # -- conversions -------------------------------------------------------
