@@ -5,7 +5,8 @@
 #   ssh q1 /opt/thermo-frigo/repo/deploy.sh
 #
 # No self-hosted GitHub runner (public repo), no timer, no inbound port:
-# q1 pulls main, rebuilds, health-checks, and rolls back on failure.
+# q1 pulls main (compose/scripts) and the private GHCR app image built by
+# CI, health-checks, and rolls back to the previous image on failure.
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -47,8 +48,8 @@ current="$(git rev-parse HEAD)"
 log "commit cible: $current"
 
 deploy() {
-    docker compose pull --quiet cookidoo-mcp
-    docker compose up -d --build
+    docker compose pull --quiet app cookidoo-mcp
+    docker compose up -d
 }
 
 healthy() {
@@ -62,6 +63,12 @@ healthy() {
     return 1
 }
 
+# Remember the running app image so rollback does not depend on the registry.
+previous_image="$(docker compose images -q app 2>/dev/null || true)"
+if [ -n "$previous_image" ]; then
+    docker tag "$previous_image" ghcr.io/quentin-desbin/thermo-frigo:rollback
+fi
+
 log "déploiement…"
 if deploy && healthy; then
     log "OK — ThermoFrigo répond sur $HEALTH_URL (commit $current)"
@@ -71,6 +78,13 @@ fi
 
 log "échec du healthcheck, retour arrière vers $previous…"
 git reset --hard --quiet "$previous"
+if [ -n "$previous_image" ]; then
+    THERMOFRIGO_TAG=rollback docker compose up -d app
+    if healthy; then
+        die "nouvelle version rejetée, ancienne image restaurée ($previous)"
+    fi
+    die "rollback en échec aussi — intervention manuelle requise (docker compose logs)"
+fi
 if deploy && healthy; then
     die "nouvelle version rejetée, ancienne version restaurée ($previous)"
 fi

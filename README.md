@@ -98,8 +98,18 @@ Notes secrets :
 
 ```bash
 # 4. Premier démarrage
+# L'image app est privée sur GHCR : connexion unique avec un PAT classique
+# GitHub limité à read:packages (créé dans GitHub > Settings > Developer
+# settings, jamais dans le chat ni dans le repo) :
+#   echo <PAT> | docker login ghcr.io -u quentin-desbin --password-stdin
+# Vérifier ensuite dans GitHub > Packages > thermo-frigo que la visibilité
+# est bien "Private" (défaut à la première publication, ne jamais passer
+# en public : le passage public est irréversible).
 cd /opt/thermo-frigo/repo
-docker compose up -d --build
+docker compose pull app
+docker compose up -d
+# Sans accès au registre, build local de secours :
+# docker compose -f compose.yaml -f compose.build.yaml up -d --build
 curl -fsS http://127.0.0.1:18080/healthz
 
 # 5. Exposer via Tailscale Serve (tailnet uniquement, jamais Funnel)
@@ -126,18 +136,19 @@ mises à jour quand tu le décides, en une commande SSH.
 ssh q1 bash /opt/thermo-frigo/repo/deploy.sh
 ```
 
+L'image app est construite par la CI GitHub (runners hébergés) à chaque push
+sur `main` et publiée en **privé** sur GHCR (`latest` + `sha-<commit>`).
 `deploy.sh` : verrou anti-double-déploiement, refus si checkout sale ou
 branche ≠ `main`, `git fetch` + fast-forward de `main`, `docker compose pull`
-(MCP) + `up -d --build`, healthcheck `/healthz`, **rollback automatique** au
-commit précédent si le healthcheck échoue.
+(app + MCP) + `up -d` sans build sur q1, healthcheck `/healthz`,
+**rollback automatique** à l'image précédente si le healthcheck échoue.
 
 Rollback manuel si besoin :
 
 ```bash
 cd /opt/thermo-frigo/repo
 git log --oneline -5
-git reset --hard <commit-précédent>
-docker compose up -d --build
+THERMOFRIGO_TAG=sha-<commit-précédent> docker compose up -d app
 ```
 
 Attention : après un rollback manuel, le checkout n'est plus sur le dernier
@@ -159,7 +170,7 @@ Attention : après un rollback manuel, le checkout n'est plus sur le dernier
 (phase 2 : volume SQLite à inclure dans la sauvegarde).
 
 Restauration : réinstaller q1 (étapes ci-dessus), restaurer `private/`
-avec les permissions `700` (répertoire), `644` (secrets app) et `600` (`cookidoo.env`), `docker compose up -d --build`,
+avec les permissions `700` (répertoire), `644` (secrets app) et `600` (`cookidoo.env`), `docker login ghcr.io` puis `docker compose pull app && docker compose up -d`,
 `tailscale serve --bg --set-path /thermo-frigo 18080`.
 
 ## Développement local
@@ -172,7 +183,8 @@ python -m pytest -q    # Gemini et MCP mockés, aucun appel réel
 ```
 
 CI : GitHub Actions sur runners hébergés uniquement (tests + validation
-Compose). Aucun déploiement depuis la CI.
+Compose + publication de l'image privée GHCR sur `main`). Aucun déploiement
+depuis la CI : q1 tire l'image quand tu lances `deploy.sh`.
 
 ## Limites connues
 
