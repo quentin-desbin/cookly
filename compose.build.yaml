@@ -3,4 +3,4 @@
 services:
   app:
     build: .
-    image: thermo-frigo:local
+    image: cookly:local

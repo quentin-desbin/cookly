@@ -250,3 +250,19 @@ depuis la CI : q1 tire l'image quand tu lances `deploy.sh`.
 
 *ThermoFrigo TM7 is an independent, community-made companion tool and is not
 affiliated with, endorsed, or sponsored by Vorwerk or Cookidoo®.*
+
+## Renommage thermo-frigo → Cookly (checklist)
+
+Préparé sur la branche `mobile-refonte`, à exécuter dans cet ordre :
+
+1. Merger `mobile-refonte` dans `main` : la CI publie `ghcr.io/quentin-desbin/cookly`.
+2. GitHub > profil > Packages > `cookly` : passer la visibilité en **privé**
+   (un package publié depuis un repo public hérite d'un accès public).
+3. Sur q1 : `bash /opt/thermo-frigo/repo/deploy.sh`, vérifier l'app.
+4. Renommer le repo GitHub `thermo-frigo` → `cookly` (Settings) ;
+   l'ancienne URL redirige, q1 continue de puller. Mettre à jour le remote
+   local quand on veut : `git remote set-url origin https://github.com/quentin-desbin/cookly.git`.
+5. Supprimer l'ancien package GHCR `thermo-frigo` (seulement après l'étape 3 validée).
+6. Optionnel, plus tard : déplacer `/opt/thermo-frigo` vers `/opt/cookly`
+   (secrets compris, permissions 700/644/600 à préserver) et le chemin
+   Tailscale Serve `/thermo-frigo` vers `/cookly` (réinstallation PWA requise).

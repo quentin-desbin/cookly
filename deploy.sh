@@ -66,7 +66,7 @@ healthy() {
 # Remember the running app image so rollback does not depend on the registry.
 previous_image="$(docker compose images -q app 2>/dev/null || true)"
 if [ -n "$previous_image" ]; then
-    docker tag "$previous_image" ghcr.io/quentin-desbin/thermo-frigo:rollback
+    docker tag "$previous_image" ghcr.io/quentin-desbin/cookly:rollback
 fi
 
 log "déploiement…"
