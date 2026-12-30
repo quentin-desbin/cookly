@@ -29,11 +29,12 @@ def test_no_manual_cookidoo_export_left():
     assert "créer dans cookidoo" in html
 
 
-def test_login_two_modes():
+def test_login_mot_de_passe_seul():
     html = INDEX.read_text(encoding="utf-8")
     assert 'id="loginSecret"' in html
-    assert 'id="mode-server"' in html and 'id="mode-key"' in html
-    assert "X-Gemini-Api-Key" in html
+    assert 'id="mode-key"' not in html
+    assert "X-Gemini-Api-Key" not in html
+    assert "imageAvailable" in html  # bouton Illustrer conditionné
     assert "thermofrigo_tm7_apikey_v1" in html  # purge de l'ancienne clé
 
 

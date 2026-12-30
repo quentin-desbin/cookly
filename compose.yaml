@@ -21,6 +21,12 @@ services:
       GEMINI_MODEL: "${GEMINI_MODEL:-gemini-flash-latest}"
       GEMINI_FALLBACK_MODEL: "${GEMINI_FALLBACK_MODEL:-gemini-flash-lite-latest}"
       GEMINI_IMAGE_MODEL: "${GEMINI_IMAGE_MODEL:-gemini-2.5-flash-image}"
+      # Génération locale optionnelle (profile « ollama » ci-dessous).
+      # ollama (défaut) | gemini | ollama-first | gemini-first
+      LLM_PROVIDER: "${LLM_PROVIDER:-ollama}"
+      OLLAMA_URL: "${OLLAMA_URL:-http://ollama:11434}"
+      OLLAMA_MODEL: "${OLLAMA_MODEL:-qwen3:14b}"
+      OLLAMA_TIMEOUT: "${OLLAMA_TIMEOUT:-600}"
       COOKIE_SECURE: "true"
     secrets:
       - gemini_api_key
@@ -56,3 +62,36 @@ secrets:
     file: "${THERMOFRIGO_PRIVATE_DIR:-/opt/thermo-frigo/private}/cookidoo_email"
   cookidoo_password:
     file: "${THERMOFRIGO_PRIVATE_DIR:-/opt/thermo-frigo/private}/cookidoo_password"
+
+  # Modèle local optionnel : docker compose --profile ollama up -d
+  # Aucun port publié : seule l'app le joint, via le réseau compose.
+  # Tag à vérifier/épingler au premier déploiement (docker pull).
+  ollama:
+    image: "ollama/ollama:0.13.0"
+    profiles: ["ollama"]
+    restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: "30m"
+      OLLAMA_NUM_PARALLEL: "1"
+    volumes:
+      - ollama_models:/root/.ollama
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "6.0"
+          memory: 24G
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  ollama_models:

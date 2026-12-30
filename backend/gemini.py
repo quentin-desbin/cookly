@@ -156,7 +156,15 @@ def _response_schema(device: str) -> dict:
 
 
 class GeminiError(Exception):
-    """User-facing Gemini failure (message is safe to display)."""
+    """User-facing Gemini failure (message is safe to display).
+
+    transient=True pour saturation/quota/délai : un repli sur le modèle
+    local a du sens. False pour clé refusée ou modèle introuvable.
+    """
+
+    def __init__(self, message: str, *, transient: bool = False) -> None:
+        super().__init__(message)
+        self.transient = transient
 
 
 class GeminiClient:
@@ -181,14 +189,11 @@ class GeminiClient:
 
     async def generate_recipes(
         self, inventory: list[dict], craving: str, *,
-        api_key: str | None = None, device: str = "TM7",
+        device: str = "TM7",
     ) -> list[Recipe]:
         if device not in DEVICE_MODES:
             raise GeminiError(f"Modèle Thermomix inconnu : {device}")
-        # api_key: clé personnelle fournie par l'utilisateur pour cette
-        # requête uniquement (jamais stockée ni journalisée côté serveur).
-        effective_key = api_key or self._api_key
-        own_key = api_key is not None
+        effective_key = self._api_key
         priority = [f"{i['name']} ({i.get('zone', '')})" for i in inventory if i.get("priority")]
         normal = [f"{i['name']} ({i.get('zone', '')})" for i in inventory if not i.get("priority")]
         prompt = PROMPT_TEMPLATE.format(
@@ -199,7 +204,7 @@ class GeminiClient:
             normal=", ".join(normal) or "Aucun",
             craving=craving or "Aucune contrainte particulière, surprends-moi",
         )
-        raw = await self._call(prompt, effective_key, own_key=own_key, device=device)
+        raw = await self._call(prompt, effective_key, device=device)
         try:
             return _parse_recipes(raw, device)
         except (ValueError, ValidationError) as first_error:
@@ -208,7 +213,7 @@ class GeminiClient:
                 f"{prompt}\n\nTa réponse précédente était invalide : {first_error}\n"
                 "Corrige-la et réponds uniquement avec le JSON corrigé, complet."
             )
-            raw = await self._call(repair, effective_key, own_key=own_key, device=device)
+            raw = await self._call(repair, effective_key, device=device)
             try:
                 return _parse_recipes(raw, device)
             except (ValueError, ValidationError):
@@ -230,7 +235,7 @@ class GeminiClient:
                         headers={"x-goog-api-key": api_key},
                     )
             except httpx.TimeoutException:
-                raise GeminiError("Gemini ne répond pas (délai dépassé). Réessaie.")
+                raise GeminiError("Gemini ne répond pas (délai dépassé). Réessaie.", transient=True)
             except httpx.HTTPError:
                 raise GeminiError(
                     "Gemini injoignable depuis le serveur. Vérifie la connexion du serveur."
@@ -241,7 +246,7 @@ class GeminiClient:
                 await asyncio.sleep(self._retry_delays[attempt])
         return resp
 
-    async def _call(self, prompt: str, api_key: str, *, own_key: bool = False, device: str = "TM7") -> str:
+    async def _call(self, prompt: str, api_key: str, *, device: str = "TM7") -> str:
         payload = {
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
             "generationConfig": {
@@ -262,11 +267,6 @@ class GeminiClient:
             if resp.status_code not in (429, 503):
                 break
         if resp.status_code in (400, 401, 403):
-            if own_key:
-                raise GeminiError(
-                    "Ta clé Gemini personnelle a été refusée. Vérifie-la dans "
-                    "la modale de connexion (elle reste dans ton navigateur)."
-                )
             raise GeminiError("Clé Gemini refusée. Vérifie le secret gemini_api_key du serveur.")
         if resp.status_code == 404:
             raise GeminiError(
@@ -276,14 +276,16 @@ class GeminiClient:
             raise GeminiError(
                 "Quota Gemini atteint sur le modèle principal"
                 + (" et le modèle de secours" if len(models) > 1 else "")
-                + ". Réessaie plus tard."
+                + ". Réessaie plus tard.",
+                transient=True,
             )
         if resp.status_code in (500, 502, 503, 504):
             raise GeminiError(
                 "Gemini est surchargé en ce moment (HTTP "
                 f"{resp.status_code}, modèle principal"
                 + (" et secours essayés" if len(models) > 1 else "")
-                + "). Réessaie dans une minute."
+                + "). Réessaie dans une minute.",
+                transient=True,
             )
         if resp.status_code >= 400:
             raise GeminiError(f"Erreur Gemini (HTTP {resp.status_code}).")
@@ -295,15 +297,13 @@ class GeminiClient:
 
     async def generate_image(
         self, title: str, ingredients: list[str], description: str = "",
-        *, api_key: str | None = None,
     ) -> str:
         """Image de la recette, à la demande uniquement (jamais automatique).
 
         Renvoie une data URL. Le coût est celui d'une génération d'image
-        Gemini sur la clé utilisée (serveur ou personnelle).
+        Gemini sur la clé serveur (optionnelle).
         """
-        effective_key = api_key or self._api_key
-        own_key = api_key is not None
+        effective_key = self._api_key
         main_ingredients = ", ".join(i for i in ingredients[:8] if i.strip())
         prompt = (
             f"Photographie culinaire appétissante, lumière naturelle, vue "
@@ -317,11 +317,6 @@ class GeminiClient:
         }
         resp = await self._post(self._image_model, payload, effective_key)
         if resp.status_code in (400, 401, 403, 404):
-            if own_key:
-                raise GeminiError(
-                    "Le modèle image Gemini est indisponible sur ta clé "
-                    "personnelle (ou la clé a été refusée)."
-                )
             raise GeminiError(
                 f"Modèle image Gemini indisponible ({self._image_model}). "
                 "Vérifie GEMINI_IMAGE_MODEL et les droits de la clé serveur."

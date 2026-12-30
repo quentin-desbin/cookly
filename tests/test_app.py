@@ -12,15 +12,15 @@ import httpx
 class FakeGemini:
     def __init__(self, recipe):
         self._recipe = recipe
-        self.api_keys = []
+        self.calls = 0
 
-    async def generate_recipes(self, inventory, craving, *, api_key=None, device="TM7"):
-        self.api_keys.append(api_key)
+    async def generate_recipes(self, inventory, craving, *, device="TM7"):
+        self.calls += 1
         self.devices = getattr(self, "devices", []) + [device]
         return [self._recipe]
 
     async def generate_image(self, title, ingredients, description="", **kwargs):
-        self.image_calls = getattr(self, "image_calls", []) + [(title, kwargs.get("api_key"))]
+        self.image_calls = getattr(self, "image_calls", []) + [title]
         return "data:image/png;base64,iVBORw0KGgo="
 
 
@@ -179,58 +179,35 @@ def test_cookidoo_health(settings, recipe):
     assert resp.json() == {"reachable": True}
 
 
-OWN_KEY = "cle-personnelle-test-0123456789"
-
-
-def test_generate_with_own_gemini_key(settings, recipe):
+def test_generate_mot_de_passe_seul(settings, recipe):
     client, _ = make_client(settings, recipe)
-    # Sans session ni clé : 401. Clé au format invalide : 401.
+    # Sans session : 401, même avec un en-tête clé (mode supprimé).
     assert client.post("/api/generate", json={"craving": "léger"}).status_code == 401
     resp = client.post(
-        "/api/generate", json={"craving": "léger"}, headers={"X-Gemini-Api-Key": "trop court"}
+        "/api/generate", json={"craving": "léger"},
+        headers={"X-Gemini-Api-Key": "cle-personnelle-test-0123456789"},
     )
     assert resp.status_code == 401
-    # Clé personnelle valide : génération sur la clé de l'utilisateur.
-    resp = client.post(
-        "/api/generate", json={"craving": "léger"}, headers={"X-Gemini-Api-Key": OWN_KEY}
-    )
+    login(client)
+    resp = client.post("/api/generate", json={"craving": "léger"})
     assert resp.status_code == 200
-    assert client.fake_gemini.api_keys == [OWN_KEY]
-    assert OWN_KEY not in resp.text  # jamais renvoyée au front
-
-
-def test_own_key_does_not_unlock_cookidoo(settings, recipe):
-    client, _ = make_client(settings, recipe)
-    headers = {"X-Gemini-Api-Key": OWN_KEY}
-    assert client.post("/api/cookidoo/search", json={}, headers=headers).status_code == 401
-    assert (
-        client.post(
-            "/api/cookidoo/create",
-            json={"recipe": VALID_RECIPE, "confirm": True},
-            headers=headers,
-        ).status_code
-        == 401
-    )
-    assert client.get("/api/cookidoo/health", headers=headers).status_code == 401
-    assert client.fake_web.created == []
+    assert client.fake_gemini.calls == 1
 
 
 def test_session_mode_and_server_key_priority(settings, recipe):
     client, _ = make_client(settings, recipe)
-    assert client.get("/api/session").json() == {"authenticated": False, "mode": None}
+    assert client.get("/api/session").json() == {
+        "authenticated": False, "mode": None, "imageAvailable": True,
+    }
     login(client)
-    assert client.get("/api/session").json() == {"authenticated": True, "mode": "server"}
-    # Connecté au serveur, une clé personnelle fournie est ignorée.
-    resp = client.post(
-        "/api/generate", json={"craving": "léger"}, headers={"X-Gemini-Api-Key": OWN_KEY}
-    )
-    assert resp.status_code == 200
-    assert client.fake_gemini.api_keys == [None]
+    assert client.get("/api/session").json() == {
+        "authenticated": True, "mode": "server", "imageAvailable": True,
+    }
 
 
-def test_gemini_own_key_refused_message(recipe_dict):
+def test_gemini_server_key_refused_message(recipe_dict):
     def handler(request: httpx.Request) -> httpx.Response:
-        assert request.headers["x-goog-api-key"] == OWN_KEY
+        assert request.headers["x-goog-api-key"] == "cle-serveur"
         return httpx.Response(403, json={"error": {"message": "refusée"}})
 
     import asyncio
@@ -243,13 +220,13 @@ def test_gemini_own_key_refused_message(recipe_dict):
     try:
         asyncio.run(
             client.generate_recipes(
-                [{"name": "Courgettes", "zone": "frigo"}], "", api_key=OWN_KEY
+                [{"name": "Courgettes", "zone": "frigo"}], ""
             )
         )
         raise AssertionError("aurait dû lever GeminiError")
     except GeminiError as exc:
-        assert "personnelle" in str(exc)
-        assert OWN_KEY not in str(exc)
+        assert "gemini_api_key" in str(exc)
+        assert "cle-serveur" not in str(exc)
 
 
 def test_gemini_503_retried_then_succeeds(recipe_dict):
@@ -391,21 +368,25 @@ def test_gemini_fallback_apres_429_et_echec_total(recipe_dict):
         assert "secours" in str(exc)
 
 
-def test_recipe_image_auth_et_cle_perso(settings, recipe):
+def test_recipe_image_auth_et_sans_cle_serveur(settings, recipe):
     client, _ = make_client(settings, recipe)
     body = {"title": "Gratin", "ingredients": ["courgettes", "parmesan"]}
     assert client.post("/api/recipe-image", json=body).status_code == 401
-    resp = client.post(
-        "/api/recipe-image", json=body, headers={"X-Gemini-Api-Key": OWN_KEY}
-    )
-    assert resp.status_code == 200
-    assert resp.json()["image"].startswith("data:image/png;base64,")
-    assert client.fake_gemini.image_calls == [("Gratin", OWN_KEY)]
-    assert OWN_KEY not in resp.text
     login(client)
     resp = client.post("/api/recipe-image", json=body)
     assert resp.status_code == 200
-    assert client.fake_gemini.image_calls[-1] == ("Gratin", None)
+    assert resp.json()["image"].startswith("data:image/png;base64,")
+    assert client.fake_gemini.image_calls == ["Gratin"]
+    # Sans clé Gemini serveur : 503 clair, imageAvailable false.
+    from dataclasses import replace
+
+    sans_cle = replace(settings, gemini_api_key="")
+    client2, _ = make_client(sans_cle, recipe)
+    assert client2.get("/api/session").json()["imageAvailable"] is False
+    login(client2)
+    resp = client2.post("/api/recipe-image", json=body)
+    assert resp.status_code == 503
+    assert "aucune clé Gemini" in resp.json()["detail"]
 
 
 def test_gemini_image_parse_et_indisponible():
@@ -433,7 +414,7 @@ def test_gemini_image_parse_et_indisponible():
         transport=httpx.MockTransport(handler_404), retry_delays=(),
     )
     try:
-        asyncio.run(client.generate_image("Gratin", [], api_key=OWN_KEY))
+        asyncio.run(client.generate_image("Gratin", []))
         raise AssertionError("aurait dû lever GeminiError")
     except GeminiError as exc:
-        assert "indisponible" in str(exc) and OWN_KEY not in str(exc)
+        assert "indisponible" in str(exc) and "cle-test" not in str(exc)

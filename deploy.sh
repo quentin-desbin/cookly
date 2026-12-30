@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Usage (from your workstation):
+# ThermoFrigo — manual pull deployment on q1.
+#
+# Usage (from your workstation, Tailscale VPN active):
 #   bash /opt/recooka/repo/deploy.sh
 #
 # No self-hosted GitHub runner (public repo), no timer, no inbound port:
@@ -8,7 +10,7 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PRIVATE_DIR="${THERMOFRIGO_PRIVATE_DIR:-/opt/recooka/private}"
+PRIVATE_DIR="${THERMOFRIGO_PRIVATE_DIR:-/opt/thermo-frigo/private}"
 HEALTH_URL="http://127.0.0.1:18080/healthz"
 export THERMOFRIGO_PRIVATE_DIR="$PRIVATE_DIR"
 
@@ -47,7 +49,8 @@ log "commit cible: $current"
 
 deploy() {
     docker compose pull --quiet app
-    docker compose up -d
+    # Ollama est le fournisseur par défaut : profile toujours actif.
+    docker compose --profile ollama up -d
 }
 
 healthy() {

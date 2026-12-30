@@ -1,11 +1,8 @@
-"""ThermoFrigo backend: static front + authenticated API (Gemini + Cookidoo).
+"""Recooka backend: static front + authenticated API.
 
-Runs on q1 behind Tailscale Serve. Two access modes:
-- server password (signed session cookie): full access, server Gemini key
-  and Quentin's Cookidoo account;
-- user-supplied Gemini API key (X-Gemini-Api-Key header, per request,
-  never stored or logged): recipe generation only, on the user's quota.
-Cookidoo endpoints always require the server session.
+Mot de passe serveur uniquement (cookie de session signé). Génération
+par modèle local Ollama par défaut, Gemini optionnel côté serveur
+(voir backend/llm.py). Tous les endpoints /api/* exigent la session.
 """
 
 from __future__ import annotations
@@ -26,15 +23,14 @@ from pydantic import BaseModel, Field
 from .config import Settings
 from .cookidoo_web import CookidooWebClient, CookidooWebError
 from .gemini import GeminiClient, GeminiError
+from .llm import GenerationError, RecipeGenerator
+from .ollama import OllamaClient
 from .models import Recipe, ThermomixModel, validate_recipe_for_device
 
 ROOT = Path(__file__).resolve().parent.parent
 INDEX = ROOT / "index.html"
 ASSETS = ROOT / "assets"
 COOKIE_NAME = "thermofrigo_session"
-GEMINI_KEY_HEADER = "x-gemini-api-key"
-# Basic shape check only; Gemini itself validates the key. Never logged.
-_GEMINI_KEY_RE = re.compile(r"^[A-Za-z0-9._\-]{20,200}$")
 
 # In-memory login throttling (single user, single instance).
 _login_failures: dict[str, list[float]] = {}
@@ -82,6 +78,7 @@ def create_app(
     *,
     gemini: GeminiClient | None = None,
     cookidoo_web: CookidooWebClient | None = None,
+    generator: RecipeGenerator | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     gemini = gemini or GeminiClient(
@@ -89,6 +86,14 @@ def create_app(
         settings.gemini_model,
         fallback_model=settings.gemini_fallback_model,
         image_model=settings.gemini_image_model,
+    )
+    generator = generator or RecipeGenerator(
+        gemini,
+        OllamaClient(
+            settings.ollama_url, settings.ollama_model,
+            timeout=settings.ollama_timeout,
+        ),
+        provider=settings.llm_provider,
     )
     cookidoo_web = cookidoo_web or CookidooWebClient(
         settings.cookidoo_email, settings.cookidoo_password
@@ -127,23 +132,6 @@ def create_app(
         if not _valid_session(request.cookies.get(COOKIE_NAME)):
             raise HTTPException(status_code=401, detail="Connexion requise.")
 
-    def own_gemini_key(request: Request) -> str | None:
-        """None = session serveur (clé serveur) ; sinon clé personnelle.
-
-        Lève 401 si ni session ni clé personnelle valide. La clé n'est
-        jamais stockée ni journalisée.
-        """
-        if _valid_session(request.cookies.get(COOKIE_NAME)):
-            return None
-        candidate = request.headers.get(GEMINI_KEY_HEADER, "").strip()
-        if not candidate:
-            raise HTTPException(status_code=401, detail="Connexion requise.")
-        if not _GEMINI_KEY_RE.match(candidate):
-            raise HTTPException(
-                status_code=401,
-                detail="Clé Gemini personnelle au format invalide.",
-            )
-        return candidate
 
     # -- routes ------------------------------------------------------------
 
@@ -175,6 +163,8 @@ def create_app(
         return {
             "authenticated": authenticated,
             "mode": "server" if authenticated else None,
+            # Image IA : seulement si une clé Gemini serveur est configurée.
+            "imageAvailable": bool(settings.gemini_api_key),
         }
 
     @app.post("/api/login")
@@ -213,21 +203,18 @@ def create_app(
 
     @app.post("/api/generate")
     async def generate(body: GenerateRequest, request: Request) -> dict:
-        # Server session -> server Gemini key. Otherwise, a user-supplied
-        # Gemini key in the header generates on the user's own quota.
-        own_key = own_gemini_key(request)
+        require_auth(request)
         if not body.inventory and not body.craving.strip():
             raise HTTPException(
                 status_code=422, detail="Ajoute au moins un ingrédient ou une envie."
             )
         try:
-            recipes = await gemini.generate_recipes(
+            recipes = await generator.generate_recipes(
                 [item.model_dump() for item in body.inventory],
                 body.craving.strip(),
-                api_key=own_key,
                 device=body.device,
             )
-        except GeminiError as exc:
+        except GenerationError as exc:
             raise HTTPException(status_code=502, detail=str(exc))
         return {
             "recipes": [
@@ -238,15 +225,20 @@ def create_app(
 
     @app.post("/api/recipe-image")
     async def recipe_image(body: RecipeImageRequest, request: Request) -> dict:
-        # Même auth que la génération ; image uniquement sur clic explicite
-        # dans l'UI (coût d'une génération d'image sur la clé utilisée).
-        own_key = own_gemini_key(request)
+        # Image uniquement sur clic explicite dans l'UI, clé Gemini
+        # serveur si configurée ; sinon message clair, rien ne casse.
+        require_auth(request)
+        if not settings.gemini_api_key:
+            raise HTTPException(
+                status_code=503,
+                detail="Image IA indisponible : aucune clé Gemini "
+                       "configurée sur le serveur.",
+            )
         try:
             image = await gemini.generate_image(
                 body.title.strip(),
                 [i.strip()[:120] for i in body.ingredients if i.strip()],
                 body.description.strip(),
-                api_key=own_key,
             )
         except GeminiError as exc:
             raise HTTPException(status_code=502, detail=str(exc))

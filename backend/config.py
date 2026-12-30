@@ -39,6 +39,11 @@ class Settings:
     # Repli si le modèle principal est saturé (503/429) ; image à la demande.
     gemini_fallback_model: str = "gemini-flash-lite-latest"
     gemini_image_model: str = "gemini-2.5-flash-image"
+    # Modèle local Ollama (optionnel, profile compose « ollama »).
+    llm_provider: str = "ollama"
+    ollama_url: str = "http://ollama:11434"
+    ollama_model: str = "qwen3:14b"
+    ollama_timeout: float = 600.0
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -53,6 +58,10 @@ class Settings:
             gemini_image_model=os.environ.get(
                 "GEMINI_IMAGE_MODEL", "gemini-2.5-flash-image"
             ).strip(),
+            llm_provider=os.environ.get("LLM_PROVIDER", "ollama").strip().lower(),
+            ollama_url=os.environ.get("OLLAMA_URL", "http://ollama:11434").strip(),
+            ollama_model=os.environ.get("OLLAMA_MODEL", "qwen3:14b").strip(),
+            ollama_timeout=float(os.environ.get("OLLAMA_TIMEOUT", "600") or 600),
             cookie_secure=os.environ.get("COOKIE_SECURE", "true").strip().lower() != "false",
             cookidoo_email=_secret("cookidoo_email", "COOKIDOO_EMAIL"),
             cookidoo_password=_secret("cookidoo_password", "COOKIDOO_PASSWORD"),
@@ -63,7 +72,9 @@ class Settings:
         required = {
             "app_password": self.app_password,
             "session_secret": self.session_secret,
-            "gemini_api_key": self.gemini_api_key,
+            # En mode ollama pur, la génération n'a pas besoin de la clé
+            # Gemini (seule l'image IA, optionnelle, l'utilise).
+            "gemini_api_key": self.gemini_api_key if self.llm_provider != "ollama" else "local",
             "cookidoo_email": self.cookidoo_email,
             "cookidoo_password": self.cookidoo_password,
         }

@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/logo-dark.png" alt="Recooka" width="420"></p>
+<p align="center"><img src="assets/logo-light.png" alt="Recooka" width="420"></p>
 
 # Recooka
 
@@ -6,7 +6,7 @@
 
 Recooka est une application mobile (PWA) qui transforme ce qu'il y a dans ton
 frigo, ton congélateur et ton placard en recettes Thermomix® — TM7, TM6 ou
-TM31 — générées par Gemini, puis créées directement dans ton compte Cookidoo.
+TM31 — générées par un modèle local (Ollama, par défaut) ou Gemini, puis créées directement dans ton compte Cookidoo.
 
 ## Ce que fait l'app
 
@@ -36,17 +36,16 @@ Utilise un mot de passe Cookidoo unique, dédié à ce compte.
 *Recooka is an independent, community-made companion tool and is not
 affiliated with, endorsed, or sponsored by Vorwerk or Cookidoo®.*
 
-## Connexion : deux modes
+## Connexion
 
-- **☁️ Cloud** : mot de passe du serveur. Accès complet — génération avec la
-  clé Gemini du serveur, recherche et création Cookidoo.
-- **Clé Gemini personnelle** : tu fournis ta propre clé, stockée uniquement
-  dans ton navigateur et utilisée pour la génération sur ton quota.
-  Les fonctions Cookidoo restent réservées au mode Cloud.
+Un seul mode : le **mot de passe de ton instance**. Accès complet —
+génération de recettes, recherche et création Cookidoo. Aucune clé API
+à fournir côté navigateur ; Gemini, si tu l'utilises, est optionnel et
+configuré côté serveur uniquement.
 
 ## Démarrage rapide
 
-Prérequis : Docker avec Compose, une clé API Gemini, un compte Cookidoo.
+Prérequis : Docker avec Compose, un compte Cookidoo. Clé API Gemini optionnelle (image IA et fournisseur alternatif).
 
 ```bash
 git clone https://github.com/quentin-desbin/recooka.git
@@ -62,7 +61,7 @@ fichier, sans retour à la ligne superflu :
 
 | Fichier | Contenu |
 |---|---|
-| `gemini_api_key` | ta clé API Gemini |
+| `gemini_api_key` | ta clé API Gemini (optionnelle : image IA, fournisseur Gemini) |
 | `app_password` | le mot de passe de connexion à l'app |
 | `session_secret` | secret aléatoire long (ex. `openssl rand -hex 32`) |
 | `cookidoo_email` | l'email de ton compte Cookidoo |
@@ -74,13 +73,13 @@ Les cinq fichiers lus par l'app doivent être lisibles par le conteneur
 ### 2. Lancer
 
 ```bash
-docker compose -f compose.yaml -f compose.build.yaml up -d --build
+docker compose -f compose.yaml -f compose.build.yaml --profile ollama up -d --build
+docker compose exec ollama ollama pull qwen3:14b
 curl -fsS http://127.0.0.1:18080/healthz
 ```
 
-L'app écoute uniquement sur `127.0.0.1:18080`. Un seul conteneur
-(front + API) : recherche et création Cookidoo sont assurées par un
-client maison en session web, sans service externe.
+L'app écoute uniquement sur `127.0.0.1:18080`. Deux conteneurs : l'app
+(front + API, client Cookidoo maison) et Ollama pour la génération locale.
 
 ### 3. Exposer en HTTPS
 
@@ -102,6 +101,38 @@ le mot de passe Cloud donne accès à ton compte Cookidoo.
 | `GEMINI_MODEL` | `gemini-flash-latest` | modèle de génération principal |
 | `GEMINI_FALLBACK_MODEL` | `gemini-flash-lite-latest` | repli automatique si le principal est saturé |
 | `GEMINI_IMAGE_MODEL` | `gemini-2.5-flash-image` | modèle pour l'image de recette à la demande |
+| `LLM_PROVIDER` | `ollama` | fournisseur de génération (voir ci-dessous) |
+| `OLLAMA_MODEL` | `qwen3:14b` | modèle local Ollama |
+| `OLLAMA_TIMEOUT` | `600` | délai max d'une génération locale, en secondes |
+
+## Modèle local (Ollama, par défaut)
+
+La génération tourne **en local avec [Ollama](https://ollama.com)** par
+défaut, sans quota ni 503 et sans dépendre de personne. Gemini reste
+disponible en option côté serveur. C'est un compromis honnête : sur CPU sans GPU, compte **plusieurs
+minutes par génération** (contre quelques secondes pour Gemini) et une
+qualité culinaire un cran en dessous. Sur un Ryzen 8 cœurs / 64 Go, le
+modèle recommandé est `qwen3:14b` (quantifié, ~9 Go) ; `qwen3:8b` répond
+plus vite mais moins bien, `qwen3:32b` est meilleur mais très lent en CPU.
+
+```bash
+docker compose --profile ollama up -d
+docker compose exec ollama ollama pull qwen3:14b
+```
+
+Puis choisis le fournisseur avec `LLM_PROVIDER` :
+
+| Valeur | Comportement |
+|---|---|
+| `ollama` (défaut) | modèle local seul, aucun quota |
+| `gemini` | Gemini seul (clé serveur) |
+| `ollama-first` | local d'abord, repli Gemini si échec |
+| `gemini-first` | Gemini d'abord, repli local si saturation/quota |
+
+Le conteneur Ollama ne publie **aucun port** : seule l'app le joint, via le
+réseau interne de Compose. L'**image IA de recette reste Gemini
+uniquement** : sans clé Gemini serveur, le bouton « Illustrer » est
+simplement masqué et tout le reste fonctionne.
 
 ## Limites connues
 
@@ -112,7 +143,7 @@ le mot de passe Cloud donne accès à ton compte Cookidoo.
   par jour, Cookidoo refuse (HTTP 429) ; réessaie le lendemain.
 - **Données locales au navigateur** : inventaire et recettes enregistrées
   vivent dans le `localStorage` de ton téléphone/navigateur. Export/import
-  JSON disponible dans les réglages (sans la clé Gemini personnelle).
+  JSON disponible dans les réglages.
 - Chaque création dans Cookidoo crée une nouvelle recette, sans
   déduplication : le récapitulatif de confirmation est là pour ça.
 
@@ -125,4 +156,4 @@ cp .env.example .env   # remplir pour du dev local, jamais committer
 python -m pytest -q
 ```
 
-Les tests sont entièrement mockés : aucun appel réel à Gemini ni à Cookidoo.
+Les tests sont entièrement mockés : aucun appel réel à Gemini, Ollama ni Cookidoo.

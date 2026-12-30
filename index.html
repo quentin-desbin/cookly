@@ -267,10 +267,8 @@ pre.result{white-space:pre-wrap;word-break:break-word;background:var(--card);bor
 </section>
 <section class="screen padtop" id="s-login">
   <p class="kicker" id="loginKicker">Dernière étape</p>
-  <h2 style="margin-top:8px">Comment tu te connectes ?</h2>
-  <p class="sub" id="loginStatus">Modifiable à tout moment dans les réglages ⚙️.</p>
-  <button class="card sel" id="mode-server" onclick="loginMode('server')"><b>☁️ Cloud</b><span>Mot de passe personnel. Génération + création Cookidoo.</span></button>
-  <button class="card" id="mode-key" onclick="loginMode('key')"><b>🔑 Ma clé Gemini</b><span>Génération seulement. La clé reste dans ce téléphone.</span></button>
+  <h2 style="margin-top:8px">Mot de passe</h2>
+  <p class="sub" id="loginStatus">Le mot de passe de ton instance Recooka.</p>
   <input id="loginSecret" type="password" autocomplete="current-password" placeholder="Mot de passe du serveur" style="margin-top:14px" onkeydown="if(event.key==='Enter')submitLogin()">
   <div class="dots" id="loginDots"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot on"></span></div>
   <button class="btn primary" id="loginBtn" onclick="submitLogin()">C'est parti</button>
@@ -372,11 +370,11 @@ pre.result{white-space:pre-wrap;word-break:break-word;background:var(--card);bor
 <section class="screen" id="s-about">
   <div class="row"><button class="back" onclick="showScreen('s-settings')">‹</button><div><p class="kicker">À propos</p><h2 style="margin:2px 0 0">Recooka</h2></div></div>
   <img class="fulllogo about" id="fullLogoAbout" src="assets/logo-dark.png" alt="Recooka">
-  <div class="card"><b>🥦 Le principe</b><span>Ton frigo décide, ton Robot cuisine : recettes générées par Gemini côté serveur, calibrées pour ton modèle (TM7, TM6 ou TM31), anti-gaspi d'abord.</span></div>
+  <div class="card"><b>🥦 Le principe</b><span>Ton frigo décide, ton Robot cuisine : recettes générées par le modèle local du serveur, calibrées pour ton modèle (TM7, TM6 ou TM31), anti-gaspi d'abord.</span></div>
   <div class="card"><b>⚖️ Création directe Cookidoo</b><span>« Créer dans Cookidoo » envoie la recette dans « Mes créations », ingrédients liés aux étapes pour que la balance se déclenche en cuisine guidée. Réservé au mode mot de passe du serveur. Cookidoo impose une limite quotidienne de création : si elle est atteinte, réessaie le lendemain.</span></div>
-  <div class="card"><b>🔑 Deux modes de connexion</b><span>Mot de passe du serveur : génération sur la clé du serveur + Cookidoo. Clé Gemini personnelle : génération seulement, la clé reste dans ce téléphone, jamais stockée côté serveur.</span></div>
+  <div class="card"><b>🔑 Connexion</b><span>Mot de passe de ton instance : génération de recettes + recherche et création Cookidoo. Aucune clé API à fournir.</span></div>
   <div class="card"><b>🧊 Tes données</b><span>Inventaire, recettes sauvegardées et réglages vivent dans ce navigateur. Pense à exporter depuis les réglages avant de changer de téléphone.</span></div>
-  <div class="card"><b>🎨 Image de recette</b><span>Le bouton « Illustrer » génère une image IA de la recette, uniquement quand tu le demandes : chaque image coûte une génération Gemini sur la clé utilisée (serveur ou personnelle), rien n'est généré automatiquement. L'image est compressée et conservée avec la recette enregistrée.</span></div>
+  <div class="card"><b>🎨 Image de recette</b><span>Le bouton « Illustrer » génère une image IA de la recette, uniquement quand tu le demandes : elle passe par Gemini côté serveur, uniquement si une clé y est configurée, rien n'est généré automatiquement. L'image est compressée et conservée avec la recette enregistrée.</span></div>
   <div class="card"><b>🍲 Modèles</b><span>TM7 : modes complets dont rissolage. TM6 : modes guidés, sans rissolage libre. TM31 : réglages classiques, étapes texte dans Cookidoo.</span></div>
 </section>
 </main>
@@ -438,7 +436,6 @@ const KEYS = {
   CRAVING: 'thermofrigo_tm7_craving_v1',
   SAVED: 'thermofrigo_tm7_saved_v1',
   THEME: 'thermofrigo_tm7_theme_v1',
-  GEMINI_KEY: 'thermofrigo_tm7_gemini_key_v1',
   ONBOARDED: 'thermofrigo_onboarded_v2',
   DEVICE: 'thermofrigo_device_v1',
   SETTINGS: 'thermofrigo_settings_v1',
@@ -457,7 +454,7 @@ const ZONES = { frigo: '❄️ Frigo', congel: '🧊 Congélateur', placard: '�
 const state = {
   inventory: [], savedRecipes: [], generatedRecipes: [],
   selected: new Set(), moods: new Set(), diets: new Set(),
-  device: null, authMode: null, loginChoice: 'server',
+  device: null, authMode: null, imageAvailable: false,
   tab: 'create', detailFrom: 's-results', currentRecipe: null,
   pendingCreate: null, portions: 2, zone: 'frigo',
   settings: { defaultPortions: 2, diets: [], allergies: '' },
@@ -579,20 +576,10 @@ function modelChosen() {
 }
 
 /* ---------- Auth ---------- */
-function ownKey() { return store.raw(KEYS.GEMINI_KEY); }
 function setAuthMode(mode) {
   state.authMode = mode;
-  $('modeLabel').textContent = mode === 'server' ? 'Cloud' : mode === 'own-key' ? 'Clé Gemini perso' : 'Non connecté';
-  $('setMode').textContent = mode === 'server' ? 'Cloud · connecté'
-    : mode === 'own-key' ? 'Clé Gemini personnelle · génération seulement' : 'Non connecté';
-}
-function loginMode(m) {
-  state.loginChoice = m;
-  $('mode-server').classList.toggle('sel', m === 'server');
-  $('mode-key').classList.toggle('sel', m === 'key');
-  const input = $('loginSecret');
-  input.placeholder = m === 'server' ? 'Mot de passe du serveur' : 'Clé API Gemini (AIza…)';
-  input.autocomplete = m === 'server' ? 'current-password' : 'off';
+  $('modeLabel').textContent = mode === 'server' ? 'Cloud' : 'Non connecté';
+  $('setMode').textContent = mode === 'server' ? 'Connecté' : 'Non connecté';
 }
 function openLogin(onboarding) {
   $('loginKicker').textContent = onboarding ? 'Dernière étape' : 'Connexion';
@@ -600,19 +587,16 @@ function openLogin(onboarding) {
   $('loginBackBtn').classList.toggle('hidden', onboarding || !state.authMode);
   $('loginBtn').textContent = onboarding ? "C'est parti" : 'Se connecter';
   $('loginStatus').textContent = state.authMode
-    ? 'Mode actuel : ' + (state.authMode === 'server' ? 'cloud.' : 'clé Gemini personnelle.')
-    : 'Modifiable à tout moment dans les réglages ⚙️.';
+    ? 'Tu es connecté. Ressaisis le mot de passe pour renouveler la session.'
+    : 'Le mot de passe de ton instance Recooka.';
   showScreen('s-login');
 }
 async function apiFetch(path, options = {}) {
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
-  if ((path === 'api/generate' || path === 'api/recipe-image') && state.authMode !== 'server' && ownKey()) {
-    headers['X-Gemini-Api-Key'] = ownKey();
-  }
   const response = await fetch(API_BASE + '/' + path, { ...options, headers });
   const data = await response.json().catch(() => ({}));
   if (response.status === 401 && path !== 'api/login') {
-    if (state.authMode === 'server') setAuthMode(ownKey() ? 'own-key' : null);
+    setAuthMode(null);
     openLogin(false);
     throw new Error(data.detail || 'Connexion requise.');
   }
@@ -622,15 +606,6 @@ async function apiFetch(path, options = {}) {
 async function submitLogin() {
   const input = $('loginSecret');
   const value = input.value.trim();
-  if (state.loginChoice === 'key') {
-    if (!/^[A-Za-z0-9._\-]{20,200}$/.test(value)) { toast('Cette clé Gemini semble invalide (format inattendu).', 'error'); return; }
-    try { localStorage.setItem(KEYS.GEMINI_KEY, value); } catch (e) {}
-    input.value = '';
-    setAuthMode('own-key');
-    finishOnboarding();
-    toast('Clé personnelle enregistrée dans ce téléphone.');
-    return;
-  }
   try {
     await apiFetch('api/login', { method: 'POST', body: JSON.stringify({ password: value }) });
     input.value = '';
@@ -646,16 +621,15 @@ function finishOnboarding() {
 }
 async function submitLogout() {
   await fetch(API_BASE + '/api/logout', { method: 'POST' }).catch(() => {});
-  try { localStorage.removeItem(KEYS.GEMINI_KEY); } catch (e) {}
   setAuthMode(null);
   $('topbar').classList.remove('on');
   $('bottomnav').classList.remove('on');
   openLogin(false);
-  toast('Déconnecté, clé personnelle effacée de ce téléphone.', 'warn');
+  toast('Déconnecté.', 'warn');
 }
 function requireServer() {
   if (state.authMode === 'server') return true;
-  toast("Réservé au mot de passe du serveur : c'est le compte Cookidoo de Quentin.", 'warn');
+  toast("Connecte-toi avec le mot de passe de ton instance.", 'warn');
   openLogin(false);
   return false;
 }
@@ -872,7 +846,7 @@ function openDetail(id, from) {
       <button class="btn ghost" ${server ? '' : 'disabled'} onclick="searchCookidoo('${esc(r.id)}')">🔍 Chercher sur Cookidoo</button>
       <button class="btn ghost" onclick="toggleSave('${esc(r.id)}')">${saved ? '🔖 Enregistrée' : '🔖 Enregistrer'}</button>
       <button class="btn ghost" onclick="shareRecipe('${esc(r.id)}')">🔗 Partager</button>
-      <button class="btn ghost full" id="illustrateBtn" onclick="illustrate('${esc(r.id)}')">${r.image ? '🎨 Régénérer l\'image (payant à la demande)' : '🎨 Illustrer (image IA, à la demande)'}</button>
+      ${state.imageAvailable ? `<button class="btn ghost full" id="illustrateBtn" onclick="illustrate('${esc(r.id)}')">${r.image ? '🎨 Régénérer l\'image (payant à la demande)' : '🎨 Illustrer (image IA, à la demande)'}</button>` : ''}
       <button class="btn ghost full" onclick="showScreen('s-w1')">✨ Autre idée</button>
     </div>
     ${server ? '' : '<p class="hint center">Création et recherche Cookidoo réservées au mot de passe du serveur.</p>'}
@@ -1095,7 +1069,7 @@ function exportData() {
   a.download = 'recooka-donnees.json';
   a.click();
   URL.revokeObjectURL(a.href);
-  toast('Données exportées (sans la clé Gemini).');
+  toast('Données exportées.');
 }
 function importData(input) {
   const file = input.files && input.files[0];
@@ -1126,7 +1100,8 @@ async function init() {
   finally { if (window.__dismissSplash) window.__dismissSplash(); }
 }
 async function initApp() {
-  try { localStorage.removeItem('thermofrigo_tm7_apikey_v1'); } catch (e) {} // purge ancienne clé
+  try { localStorage.removeItem('thermofrigo_tm7_apikey_v1'); } catch (e) {}
+  try { localStorage.removeItem('thermofrigo_tm7_gemini_key_v1'); } catch (e) {} // purge clé perso (mode supprimé)
   const savedTheme = store.raw(KEYS.THEME);
   applyTheme(savedTheme ? savedTheme === 'dark' : true); // sombre par défaut (maquette)
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
@@ -1154,11 +1129,12 @@ async function initApp() {
   try {
     const data = await fetch(API_BASE + '/api/session').then((r) => r.json());
     authenticated = !!data.authenticated;
+    state.imageAvailable = !!data.imageAvailable;
   } catch (e) {}
-  setAuthMode(authenticated ? 'server' : ownKey() ? 'own-key' : null);
+  setAuthMode(authenticated ? 'server' : null);
 
   const shared = checkShared();
-  const existingUser = state.onboarded || authenticated || !!ownKey()
+  const existingUser = state.onboarded || authenticated
     || state.inventory.length > 0 || state.savedRecipes.length > 0;
   if (shared) {
     if (!state.device) setDevice(shared.device || 'TM7');

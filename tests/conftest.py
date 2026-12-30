@@ -76,4 +76,5 @@ def settings() -> Settings:
         cookie_secure=False,
         cookidoo_email="quentin@example.fr",
         cookidoo_password="mot-de-passe-cookidoo-test",
+        llm_provider="gemini",  # les tests d'app injectent un FakeGemini
     )
