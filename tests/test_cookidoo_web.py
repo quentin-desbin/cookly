@@ -235,3 +235,20 @@ def test_patch_en_echec_mentionne_id_brouillon(recipe):
     # Aucun secret dans le message.
     assert "mot-de-passe-cookidoo-test" not in message
     assert "xsrf-test" not in message
+
+
+def test_partial_payloads_tools_par_modele(recipe):
+    for device in ("TM7", "TM6", "TM31"):
+        payloads = dict(partial_payloads(recipe, device))
+        assert payloads["appareil"] == {"tools": [device]}
+
+
+def test_tm31_etapes_sans_annotation_reglage(recipe):
+    instructions = dict(partial_payloads(recipe, "TM31"))["étapes"]["instructions"]
+    for step in instructions:
+        for ann in step.get("annotations", []):
+            assert ann["type"] == "INGREDIENT"  # liens conservés, pas de TTS/MODE
+    # Le réglage reste écrit en texte.
+    assert "Rissolage" in instructions[1]["text"] or "min" in instructions[1]["text"]
+    plain = dict(partial_payloads(recipe, "TM31", annotate=False))["étapes"]["instructions"]
+    assert all("annotations" not in step for step in plain)

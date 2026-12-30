@@ -161,7 +161,7 @@ def _settings_annotation(settings: StepSettings, offset: int, label: str) -> dic
     return {"type": "MODE", "name": mode, "position": position, "data": data}
 
 
-def _instruction_payload(step: RecipeStep) -> dict:
+def _instruction_payload(step: RecipeStep, device: str = "TM7", *, annotate: bool = True) -> dict:
     """Étape au format éditeur : fragments liés remplacés par la ligne ingrédient
     complète (comportement vérifié sur recette réelle), réglages en libellé annoté."""
     text = step.instruction
@@ -201,23 +201,26 @@ def _instruction_payload(step: RecipeStep) -> dict:
         separator = " " if base else ""
         offset = _utf16_len(base + separator)
         text = f"{base}{separator}{label}."
-        annotations.append(_settings_annotation(step.settings, offset, label))
+        # TM31 : pas d'annotation de réglage (pas de cuisine guidée), le
+        # réglage reste écrit en texte dans l'étape.
+        if annotate and device != "TM31":
+            annotations.append(_settings_annotation(step.settings, offset, label))
 
     payload: dict = {"type": "STEP", "text": text}
-    if annotations:
+    if annotations and annotate:
         payload["annotations"] = sorted(annotations, key=lambda a: a["position"]["offset"])
     return payload
 
 
-def partial_payloads(recipe: Recipe) -> list[tuple[str, dict]]:
+def partial_payloads(recipe: Recipe, device: str = "TM7", *, annotate: bool = True) -> list[tuple[str, dict]]:
     """PATCH partiels dans l'ordre de l'éditeur ; hints en dernier, optionnel."""
     payloads: list[tuple[str, dict]] = [
         (
             "ingrédients",
             {"ingredients": [{"type": "INGREDIENT", "text": ing.line} for ing in recipe.ingredients]},
         ),
-        ("étapes", {"instructions": [_instruction_payload(step) for step in recipe.steps]}),
-        ("appareil", {"tools": ["TM7"]}),
+        ("étapes", {"instructions": [_instruction_payload(step, device, annotate=annotate) for step in recipe.steps]}),
+        ("appareil", {"tools": [device]}),
         (
             "temps et portions",
             {
@@ -342,7 +345,7 @@ class CookidooWebClient:
                 ) from exc
             return response
 
-    async def create_recipe(self, recipe: Recipe) -> CreatedRecipe:
+    async def create_recipe(self, recipe: Recipe, device: str = "TM7") -> CreatedRecipe:
         """Crée le brouillon puis le remplit par PATCH partiels, comme l'éditeur."""
         response = await self._request("POST", CREATED_RECIPES, {"recipeName": recipe.title})
         if response.status_code >= 400:
@@ -364,7 +367,7 @@ class CookidooWebClient:
             )
         url = f"{CREATED_RECIPES}/{recipe_id}"
         warnings: list[str] = []
-        for label, payload in partial_payloads(recipe):
+        for label, payload in partial_payloads(recipe, device):
             try:
                 patched = await self._request("PATCH", url, payload)
                 for delay in self._retry_delays:
@@ -378,6 +381,18 @@ class CookidooWebClient:
                     f"({label}) : vérifie « Mes créations » et supprime-le avant de "
                     "réessayer, pour éviter un doublon."
                 ) from exc
+            if patched.status_code >= 400 and label == "étapes" and device == "TM31":
+                # Hypothèse TM31 : Cookidoo peut refuser les annotations
+                # ingrédients pour ce modèle. Repli texte seul, recette
+                # conservée, avertissement explicite.
+                plain = dict(partial_payloads(recipe, device, annotate=False))["étapes"]
+                patched = await self._request("PATCH", url, plain)
+                if patched.status_code < 400:
+                    warnings.append(
+                        "TM31 : étapes enregistrées en texte seul "
+                        "(annotations refusées par Cookidoo pour ce modèle)."
+                    )
+                    continue
             if patched.status_code >= 400:
                 if label == "conseil du chef":
                     # hints non testé en session web : ne jamais perdre la recette pour ça.

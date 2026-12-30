@@ -11,6 +11,35 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+ThermomixModel = Literal["TM7", "TM6", "TM31"]
+
+# Modes autorisés par modèle, hypothèses conservatrices (voir README) :
+# - TM7 : tous les modes connus du code, rissolage haute température inclus.
+# - TM6 : modes guidés Cookidoo, sans le rissolage libre du TM7 (le mode
+#   haute température du TM6 est réservé aux recettes guidées Cookidoo).
+# - TM31 : réglages classiques uniquement (manuel, pétrin, turbo), pas de
+#   modes guidés récents, température max 120 °C / Varoma.
+DEVICE_MODES: dict[str, frozenset[str]] = {
+    "TM7": frozenset({"manual", "dough", "browning", "steaming", "turbo",
+                      "rice_cooker", "warm_up", "blend"}),
+    "TM6": frozenset({"manual", "dough", "steaming", "turbo",
+                      "rice_cooker", "warm_up", "blend"}),
+    "TM31": frozenset({"manual", "dough", "turbo"}),
+}
+
+
+def validate_recipe_for_device(recipe: "Recipe", device: str) -> None:
+    """Rejette les réglages impossibles sur le modèle choisi."""
+    allowed = DEVICE_MODES.get(device)
+    if allowed is None:
+        raise ValueError(f"Modèle Thermomix inconnu : {device!r}")
+    for step in recipe.steps:
+        if step.settings is not None and step.settings.mode not in allowed:
+            raise ValueError(
+                f"Mode {step.settings.mode} non disponible sur {device}"
+            )
+
+
 Speed = Literal[
     "soft", "0.5", "1", "1.5", "2", "2.5", "3", "3.5", "4", "4.5", "5",
     "5.5", "6", "6.5", "7", "7.5", "8", "8.5", "9", "9.5", "10",
@@ -191,8 +220,8 @@ class Recipe(BaseModel):
 
     # -- conversions -------------------------------------------------------
 
-    def to_cookidoo_args(self) -> dict:
-        """Arguments for the MCP generate_recipe_structure tool (device TM7)."""
+    def to_cookidoo_args(self, device: str = "TM7") -> dict:
+        """Arguments for the MCP generate_recipe_structure tool."""
         steps: list = []
         for step in self.steps:
             if step.settings is None and not step.ingredient_links:
@@ -218,16 +247,17 @@ class Recipe(BaseModel):
             "servings": self.servings,
             "prep_time": self.active_minutes,
             "total_time": self.total_minutes,
-            "device": "TM7",
+            "device": device,
         }
         if self.chef_tip:
             args["hints"] = [self.chef_tip]
         return args
 
-    def to_front(self, recipe_id: str) -> dict:
+    def to_front(self, recipe_id: str, device: str = "TM7") -> dict:
         """Shape expected by the existing single-page front-end."""
         return {
             "id": recipe_id,
+            "device": device,
             "title": self.title,
             "type": self.type,
             "cookidooSearchQuery": self.cookidoo_search_query or self.title,

@@ -27,7 +27,7 @@ from .config import Settings
 from .cookidoo_web import CookidooWebClient, CookidooWebError
 from .gemini import GeminiClient, GeminiError
 from .mcp_client import CookidooMcpClient, McpError, extract_recipe_json, extract_text
-from .models import Recipe
+from .models import Recipe, ThermomixModel, validate_recipe_for_device
 
 ROOT = Path(__file__).resolve().parent.parent
 INDEX = ROOT / "index.html"
@@ -53,6 +53,7 @@ class InventoryItem(BaseModel):
 class GenerateRequest(BaseModel):
     inventory: list[InventoryItem] = Field(default_factory=list, max_length=100)
     craving: str = Field(default="", max_length=500)
+    device: ThermomixModel = "TM7"
 
 
 class SearchRequest(BaseModel):
@@ -64,6 +65,7 @@ class SearchRequest(BaseModel):
 
 class CreateRequest(BaseModel):
     recipe: Recipe
+    device: ThermomixModel = "TM7"
     # Creation only happens on the user's explicit click in the UI, which is
     # the only place confirm=true is sent, after a recap screen.
     confirm: Literal[True]
@@ -192,12 +194,13 @@ def create_app(
                 [item.model_dump() for item in body.inventory],
                 body.craving.strip(),
                 api_key=own_key,
+                device=body.device,
             )
         except GeminiError as exc:
             raise HTTPException(status_code=502, detail=str(exc))
         return {
             "recipes": [
-                recipe.to_front(f"rec_{uuid.uuid4().hex[:12]}_{i}")
+                recipe.to_front(f"rec_{uuid.uuid4().hex[:12]}_{i}", body.device)
                 for i, recipe in enumerate(recipes)
             ]
         }
@@ -223,22 +226,36 @@ def create_app(
     async def cookidoo_create(body: CreateRequest, request: Request) -> dict:
         require_auth(request)
         try:
-            # Validation des réglages TM7 par le MCP ; l'écriture, elle, passe
+            validate_recipe_for_device(body.recipe, body.device)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        warnings: list[str] = []
+        try:
+            # Validation des réglages par le MCP (TM6/TM7) ; l'écriture passe
             # par la session web (le PATCH complet du MCP est refusé en 400
             # par cookidoo.fr, constaté le 2026-12-27 — voir cookidoo_web.py).
-            validated = await mcp.call_tool(
-                "generate_recipe_structure", body.recipe.to_cookidoo_args()
-            )
-            extract_recipe_json(validated)
-            created = await cookidoo_web.create_recipe(body.recipe)
+            # TM31 : device inconnu du MCP, validation locale seulement.
+            if body.device in ("TM6", "TM7"):
+                validated = await mcp.call_tool(
+                    "generate_recipe_structure",
+                    body.recipe.to_cookidoo_args(body.device),
+                )
+                extract_recipe_json(validated)
+            else:
+                warnings.append(
+                    "TM31 : validation MCP sautée (modèle non géré par le "
+                    "MCP), réglages classiques vérifiés localement."
+                )
+            created = await cookidoo_web.create_recipe(body.recipe, body.device)
         except (McpError, CookidooWebError) as exc:
             raise HTTPException(status_code=502, detail=str(exc))
+        warnings.extend(created.warnings)
         result = (
-            f"Recette « {created.name} » créée dans Cookidoo (TM7).\n"
+            f"Recette « {created.name} » créée dans Cookidoo ({body.device}).\n"
             f"Identifiant : {created.id}\nURL : {created.url}"
         )
-        if created.warnings:
-            result += "\n" + "\n".join(created.warnings)
+        if warnings:
+            result += "\n" + "\n".join(warnings)
         return {"result": result}
 
     @app.get("/api/cookidoo/health")

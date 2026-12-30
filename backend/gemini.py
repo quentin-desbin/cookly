@@ -8,7 +8,7 @@ import json
 import httpx
 from pydantic import ValidationError
 
-from .models import Recipe
+from .models import DEVICE_MODES, Recipe, validate_recipe_for_device
 
 GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
@@ -97,13 +97,13 @@ RESPONSE_SCHEMA: dict = {
     "required": ["recipes"],
 }
 
-PROMPT_TEMPLATE = """Tu es un chef expert du Thermomix TM7 et de l'écosystème Cookidoo.
+PROMPT_TEMPLATE = """Tu es un chef expert du Thermomix {device} et de l'écosystème Cookidoo.
 Inventaire disponible :
 - Ingrédients PRIORITAIRES à écouler en urgence : {priority}
 - Autres ingrédients disponibles : {normal}
 - Envie du moment / contraintes : {craving}
 
-Génère exactement 3 recettes variées et réalistes calibrées TM7 :
+Génère exactement 3 recettes variées et réalistes calibrées {device} :
 - Au moins 1 de type "Style Cookidoo" avec une requête pertinente dans cookidooSearchQuery.
 - Les autres de type "Création sur-mesure", optimisées anti-gaspi.
 
@@ -120,8 +120,9 @@ Règles strictes pour chaque recette :
   l'huile et les autres basiques comptent comme des ingrédients à part entière,
   même s'ils ne viennent pas du frigo. N'écris jamais une quantité dans une
   étape sans l'ingrédient lié correspondant.
-- settings.mode parmi manual, dough, browning, steaming, turbo, rice_cooker,
-  warm_up, blend. Limites TM7 :
+- settings.mode parmi {modes} UNIQUEMENT (modes du {device}).
+  {device_rules}
+  Limites des modes :
   manual : time en secondes (1 à 5940), temperature parmi 37,40,...,95,98,100,105,110,115,120
     ou null, speed parmi soft,0.5,...,10 (max 6 si temperature), reverse booléen.
   dough : time max 1200 s. browning : time max 1800 s, temperature 140 à 160 par 5,
@@ -132,6 +133,26 @@ Règles strictes pour chaque recette :
   N'inclus que les champs du mode choisi, les autres à null.
 - servings entier, activeMinutes <= totalMinutes.
 Réponds uniquement en JSON valide respectant le schéma."""
+
+
+DEVICE_RULES = {
+    "TM7": "Tous les modes sont disponibles, rissolage jusqu'à 160 °C inclus.",
+    "TM6": "Pas de mode browning (rissolage libre réservé au TM7) : pour "
+           "rissoler, utilise manual à 120 °C maximum.",
+    "TM31": "Réglages classiques uniquement : manual (température max "
+            "120 °C, Varoma pour la vapeur), dough, turbo. Aucun mode "
+            "guidé récent (steaming, rice_cooker, warm_up, blend, browning).",
+}
+
+
+def _response_schema(device: str) -> dict:
+    import copy
+    schema = copy.deepcopy(RESPONSE_SCHEMA)
+    enum = schema["properties"]["recipes"]["items"]["properties"]["steps"][
+        "items"]["properties"]["settings"]["properties"]["mode"]["enum"]
+    allowed = DEVICE_MODES[device]
+    enum[:] = [m for m in enum if m in allowed]
+    return schema
 
 
 class GeminiError(Exception):
@@ -155,8 +176,11 @@ class GeminiClient:
         self._retry_delays = retry_delays
 
     async def generate_recipes(
-        self, inventory: list[dict], craving: str, *, api_key: str | None = None
+        self, inventory: list[dict], craving: str, *,
+        api_key: str | None = None, device: str = "TM7",
     ) -> list[Recipe]:
+        if device not in DEVICE_MODES:
+            raise GeminiError(f"Modèle Thermomix inconnu : {device}")
         # api_key: clé personnelle fournie par l'utilisateur pour cette
         # requête uniquement (jamais stockée ni journalisée côté serveur).
         effective_key = api_key or self._api_key
@@ -164,34 +188,37 @@ class GeminiClient:
         priority = [f"{i['name']} ({i.get('zone', '')})" for i in inventory if i.get("priority")]
         normal = [f"{i['name']} ({i.get('zone', '')})" for i in inventory if not i.get("priority")]
         prompt = PROMPT_TEMPLATE.format(
+            device=device,
+            modes=", ".join(sorted(DEVICE_MODES[device])),
+            device_rules=DEVICE_RULES[device],
             priority=", ".join(priority) or "Aucun",
             normal=", ".join(normal) or "Aucun",
             craving=craving or "Aucune contrainte particulière, surprends-moi",
         )
-        raw = await self._call(prompt, effective_key, own_key=own_key)
+        raw = await self._call(prompt, effective_key, own_key=own_key, device=device)
         try:
-            return _parse_recipes(raw)
+            return _parse_recipes(raw, device)
         except (ValueError, ValidationError) as first_error:
             # One repair attempt, feeding the validation error back.
             repair = (
                 f"{prompt}\n\nTa réponse précédente était invalide : {first_error}\n"
                 "Corrige-la et réponds uniquement avec le JSON corrigé, complet."
             )
-            raw = await self._call(repair, effective_key, own_key=own_key)
+            raw = await self._call(repair, effective_key, own_key=own_key, device=device)
             try:
-                return _parse_recipes(raw)
+                return _parse_recipes(raw, device)
             except (ValueError, ValidationError):
                 raise GeminiError(
                     "Gemini a produit des recettes invalides deux fois de suite. Réessaie."
                 )
 
-    async def _call(self, prompt: str, api_key: str, *, own_key: bool = False) -> str:
+    async def _call(self, prompt: str, api_key: str, *, own_key: bool = False, device: str = "TM7") -> str:
         payload = {
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
             "generationConfig": {
                 "temperature": 0.7,
                 "responseMimeType": "application/json",
-                "responseSchema": RESPONSE_SCHEMA,
+                "responseSchema": _response_schema(device),
             },
         }
         # 503/500 = modèle surchargé côté Google (fréquent sur flash-lite) :
@@ -245,7 +272,7 @@ class GeminiClient:
             raise GeminiError("Réponse Gemini vide ou illisible.")
 
 
-def _parse_recipes(raw: str) -> list[Recipe]:
+def _parse_recipes(raw: str, device: str = "TM7") -> list[Recipe]:
     data = json.loads(raw)
     items = data.get("recipes") if isinstance(data, dict) else None
     if not isinstance(items, list) or not items:
@@ -253,7 +280,9 @@ def _parse_recipes(raw: str) -> list[Recipe]:
     recipes = []
     for item in items:
         item = _clean_settings(item)
-        recipes.append(Recipe.model_validate(item))
+        recipe = Recipe.model_validate(item)
+        validate_recipe_for_device(recipe, device)
+        recipes.append(recipe)
     return recipes
 
 
