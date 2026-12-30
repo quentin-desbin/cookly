@@ -14,6 +14,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 # files the app cannot read, index.html included).
 COPY --chmod=755 backend ./backend
 COPY --chmod=644 index.html ./index.html
+COPY --chmod=755 assets ./assets
 
 RUN useradd --system --no-create-home --uid 10001 thermo
 USER thermo

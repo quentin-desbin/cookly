@@ -1,13 +1,16 @@
-# ThermoFrigo TM7 🥘
+<p align="center"><img src="assets/logo-dark.png" alt="Cookly" width="420"></p>
 
-**Assistant recettes anti-gaspi pour Thermomix® TM7, avec intégration Cookidoo directe.**
+# Cookly
+
+**Assistant recettes anti-gaspi pour Thermomix® TM7, TM6 et TM31, avec intégration Cookidoo directe.**
 
 Application personnelle auto-hébergée sur le serveur dédié **q1**, accessible
 uniquement via **Tailscale** : inventaire frigo/congélateur/placard, génération
-de recettes TM7 par Gemini côté serveur, recherche Cookidoo et création de
-recettes dans « Mes créations » — ingrédients liés aux étapes, donc balance
-du TM7 déclenchée en cuisine guidée. La recherche et la validation des
-réglages TM7 passent par le MCP
+de recettes par Gemini côté serveur, calibrées pour le modèle choisi
+(TM7/TM6/TM31), recherche Cookidoo et création de recettes dans
+« Mes créations » — ingrédients liés aux étapes, donc balance déclenchée
+en cuisine guidée (TM6/TM7). La recherche et la validation des réglages
+TM6/TM7 passent par le MCP
 [herp75/mcp-cookidoo](https://github.com/herp75/mcp-cookidoo) ; l'écriture
 passe par un client maison en session web (voir « Limites connues »).
 
@@ -15,6 +18,48 @@ passe par un client maison en session web (voir « Limites connues »).
 > navigateur) reste sur `main` tant que cette version n'est pas validée.
 > Cette branche (`q1-backend`) ajoute le backend ; une fois mergée, l'app
 > n'est plus utilisable depuis GitHub Pages, uniquement depuis q1 via le VPN.
+
+## Expérience mobile
+
+Refonte « app mobile » (maquette validée le 2026-12-30) : onboarding en
+4 écrans à la première ouverture (présentation, Cookidoo direct, choix du
+modèle TM7/TM6/TM31, connexion), puis barre haute avec logo permanent et
+bouton réglages ⚙️, navigation basse Créer / Frigo / Recettes, et création
+en wizard 3 étapes (ingrédients avec ajout à la volée en premier, envie,
+cadre). Thème sombre par défaut, thème clair dans les réglages, PWA plein
+écran sans zoom, barre de statut iOS assortie au thème.
+
+Modèles Gemini : principal `gemini-flash-latest` (`GEMINI_MODEL`), repli
+automatique sur `gemini-flash-lite-latest` (`GEMINI_FALLBACK_MODEL`) si le
+principal reste saturé (503 après réessais, ou 429). Bouton « 🎨 Illustrer »
+sur une recette : image IA générée uniquement à la demande
+(`GEMINI_IMAGE_MODEL`, défaut `gemini-2.5-flash-image`), coût d'une
+génération d'image sur la clé utilisée, image compressée conservée avec la
+recette enregistrée. Icône PWA dessinée en vectoriel : après mise à jour,
+supprimer puis réinstaller la PWA sur l'écran d'accueil iPhone pour que
+iOS reprenne la nouvelle icône.
+
+Les données locales historiques (inventaire, recettes, thème, clé Gemini
+personnelle, envie) sont conservées telles quelles : mêmes clés
+`localStorage`, aucune migration destructive. Un utilisateur déjà connecté
+ne revoit pas l'onboarding ; seul le choix du modèle lui est demandé une
+fois. Export/import des données dans les réglages (sans la clé Gemini).
+
+### Modèles Thermomix — hypothèses
+
+- **TM7** : tous les modes connus (manual, dough, browning, steaming,
+  turbo, rice_cooker, warm_up, blend), rissolage jusqu'à 160 °C.
+- **TM6** : modes guidés Cookidoo sans le rissolage libre (`browning`
+  exclu, hypothèse conservatrice : le mode haute température du TM6 est
+  réservé aux recettes guidées Cookidoo) ; validation MCP avec
+  `device=TM6`, création Cookidoo `tools=["TM6"]`, annotations complètes.
+- **TM31** : réglages classiques uniquement (manual ≤ 120 °C/Varoma,
+  dough, turbo). Le MCP ne connaît pas ce modèle : validation locale
+  seulement. Création Cookidoo `tools=["TM31"]`, réglages écrits en texte
+  dans les étapes, sans annotation de réglage ; les liens ingrédients sont
+  tentés, avec repli automatique en texte seul (et avertissement) si
+  Cookidoo les refuse pour ce modèle. **Non vérifié en réel** : à valider
+  sur un compte avec une recette TM31.
 
 ## Architecture
 
@@ -198,6 +243,8 @@ depuis la CI : q1 tire l'image quand tu lances `deploy.sh`.
   et l'identifiant du brouillon éventuel, sans doublon silencieux.
 - Accès uniquement VPN Tailscale actif ; q1 en panne = app en panne.
 - La connexion Cookidoo depuis l'IP de q1 est à valider au premier déploiement.
+- Modèles TM6/TM31 : génération et création paramétrées, mais seul le TM7
+  a été vérifié en réel sur Cookidoo (voir hypothèses ci-dessus).
 - Chaque clic « Créer dans Cookidoo » crée une nouvelle recette (pas de
   déduplication) : le récapitulatif de confirmation est là pour ça.
 
@@ -205,3 +252,19 @@ depuis la CI : q1 tire l'image quand tu lances `deploy.sh`.
 
 *ThermoFrigo TM7 is an independent, community-made companion tool and is not
 affiliated with, endorsed, or sponsored by Vorwerk or Cookidoo®.*
+
+## Renommage thermo-frigo → Cookly (checklist)
+
+Préparé sur la branche `mobile-refonte`, à exécuter dans cet ordre :
+
+1. Merger `mobile-refonte` dans `main` : la CI publie `ghcr.io/quentin-desbin/cookly`.
+2. GitHub > profil > Packages > `cookly` : passer la visibilité en **privé**
+   (un package publié depuis un repo public hérite d'un accès public).
+3. Sur q1 : `bash /opt/thermo-frigo/repo/deploy.sh`, vérifier l'app.
+4. Renommer le repo GitHub `thermo-frigo` → `cookly` (Settings) ;
+   l'ancienne URL redirige, q1 continue de puller. Mettre à jour le remote
+   local quand on veut : `git remote set-url origin https://github.com/quentin-desbin/cookly.git`.
+5. Supprimer l'ancien package GHCR `thermo-frigo` (seulement après l'étape 3 validée).
+6. Optionnel, plus tard : déplacer `/opt/thermo-frigo` vers `/opt/cookly`
+   (secrets compris, permissions 700/644/600 à préserver) et le chemin
+   Tailscale Serve `/thermo-frigo` vers `/cookly` (réinstallation PWA requise).

@@ -24,11 +24,11 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build and push (latest + sha tag for rollback)
+      - name: Build and push (latest)
         uses: docker/build-push-action@v7
         with:
           context: .
           push: true
           tags: |
-            ghcr.io/quentin-desbin/thermo-frigo:latest
-            ghcr.io/quentin-desbin/thermo-frigo:sha-${{ github.sha }}
+            ghcr.io/quentin-desbin/cookly:latest
+#            ghcr.io/quentin-desbin/cookly:sha-${{ github.sha }}

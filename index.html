@@ -1,1754 +1,1123 @@
 <!DOCTYPE html>
-<html lang="fr" class="scroll-smooth">
+<html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <meta name="theme-color" id="meta-theme-color" content="#f8fafc">
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#020617">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="ThermoFrigo">
-    <link id="pwa-manifest-link" rel="manifest" href="">
-    <link id="apple-touch-icon-link" rel="apple-touch-icon" href="">
-    <link id="favicon-link" rel="icon" type="image/png" href="">
-    <title>ThermoFrigo TM7 — Assistant Recettes & Cookidoo</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                    },
-                    colors: {
-                        brand: {
-                            50: '#f0f5fa',
-                            100: '#dce7f3',
-                            200: '#bfd5ea',
-                            300: '#93b9dc',
-                            400: '#6096ca',
-                            500: '#3b77b5',
-                            600: '#2b5d98',
-                            700: '#244b7c',
-                            800: '#214067',
-                            900: '#203757',
-                            950: '#152339',
-                        }
-                    }
-                }
-            }
-        }
-    </script>
-    <style>
-        /* Transitions fluides et scrollbar discrète */
-        html, body {
-            background-color: #f8fafc; /* slate-50, fond clair réel */
-        }
-        html.dark, html.dark body {
-            background-color: #020617; /* slate-950, fond sombre réel */
-        }
-        body {
-            font-family: 'Inter', sans-serif;
-            -webkit-tap-highlight-color: transparent;
-            /* Barre de statut iOS translucide : le contenu passe dessous,
-               on réserve la safe-area en haut. */
-            padding-top: env(safe-area-inset-top);
-            padding-bottom: env(safe-area-inset-bottom);
-            /* Anti-zoom PWA : pas de double-tap zoom, scroll vertical seul. */
-            touch-action: pan-y;
-            overscroll-behavior-y: none;
-        }
-        /* iOS zoome automatiquement sur les champs < 16px : on force 16px. */
-        input, select, textarea {
-            font-size: 16px !important;
-        }
-        .no-scrollbar::-webkit-scrollbar {
-            display: none;
-        }
-        .no-scrollbar {
-            -ms-overflow-style: none;
-            scrollbar-width: none;
-        }
-        @keyframes pulse-subtle {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.65; }
-        }
-        .animate-pulse-subtle {
-            animation: pulse-subtle 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Cookly">
+<link id="pwa-manifest-link" rel="manifest" href="">
+<link id="apple-touch-icon-link" rel="apple-touch-icon" sizes="180x180" href="assets/icon-apple-180.png">
+<link id="favicon-link" rel="icon" type="image/png" href="assets/favicon.png">
+<title>Cookly — Ton frigo décide, ton Thermomix cuisine</title>
+<style>
+:root{--bg:#0b1220;--card:#111c30;--card2:#0f172a;--border:#1e293b;--text:#f1f5f9;--muted:#94a3b8;--faint:#64748b;--accent:#22c55e;--accent-text:#052e16;--amber:#f59e0b;--danger:#fb7185}
+html.light{--bg:#f6f8f7;--card:#ffffff;--card2:#eef4f1;--border:#dbe7df;--text:#0f1f16;--muted:#52665a;--faint:#7c8f84}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;touch-action:pan-y;overscroll-behavior:none}
+/* Shell fixe plein écran : en PWA iOS, 100dvh peut être plus petit que
+   l'écran réel, ce qui laissait un vide sous la navigation basse. */
+body{display:flex;flex-direction:column;position:fixed;inset:0;height:100%;height:-webkit-fill-available}
+button{font-family:inherit;cursor:pointer}
+input,textarea,select{font-size: 16px;font-family:inherit}
+.hidden{display:none!important}
+/* Barre haute */
+#topbar{display:none;flex:none;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid var(--border);background:var(--bg);z-index:20}
+#topbar.on{display:flex}
+.brand{display:flex;align-items:center;gap:10px;background:none;border:0;color:var(--text);padding:2px;border-radius:14px;text-align:left;min-height:48px}
+.brand:active{transform:scale(.97)}
+.logo{width:44px;height:44px;border-radius:14px;background:#fff;display:grid;place-items:center;box-shadow:0 8px 18px rgba(34,197,94,.35);flex:none;overflow:hidden}
+.logo img{width:40px;height:40px;object-fit:contain}
+.brand b{font-size:17px;letter-spacing:-.3px;line-height:1.05;display:block}
+.brand small{color:var(--faint);font-size:11px;font-weight:600}
+.iconbtn{margin-left:auto;width:46px;height:46px;border-radius:16px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:21px;flex:none}
+.iconbtn:active{transform:scale(.94)}
+/* Écrans */
+#screens{flex:1;min-height:0;position:relative;overflow:hidden}
+/* Indice de scroll : fondu discret en bas du contenu défilant. */
+#screens::after{content:'';position:absolute;left:0;right:0;bottom:0;height:30px;pointer-events:none;z-index:15;background:linear-gradient(to bottom,transparent,var(--bg))}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;padding:18px 20px 30px;overflow-y:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+/* Enfants non compressibles : sinon les cartes rétrécissent et leur texte
+   déborde sur la carte suivante (écran À propos). */
+.screen>*,.modal>*{flex:none}
+.screen>.spacer,.modal>.spacer{flex:1}
+.screen::-webkit-scrollbar{display:none}
+.screen.on{display:flex;animation:in .32s ease}
+.screen.padtop{padding-top:calc(28px + env(safe-area-inset-top))}
+@keyframes in{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+.biglogo{width:88px;height:88px;border-radius:27px;background:linear-gradient(135deg,#22c55e,#0ea5e9);display:grid;place-items:center;font-size:44px;margin:34px auto 22px;box-shadow:0 16px 34px rgba(34,197,94,.35)}
+.biglogo.picto{background:#fff;overflow:hidden}
+.biglogo.picto img{width:80px;height:80px;object-fit:contain}
+.fulllogo{display:block;width:min(300px,86%);margin:30px auto 8px}
+.fulllogo.about{margin:18px auto 4px;width:min(260px,80%)}
+h1{font-size:31px;line-height:1.12;margin:0 0 12px;letter-spacing:-.5px}
+h2{font-size:25px;margin:0 0 8px;letter-spacing:-.4px}
+.sub{color:var(--muted);font-size:15px;line-height:1.5}
+.center{text-align:center}
+.kicker{color:var(--accent);font-weight:800;font-size:12px;letter-spacing:1.4px;text-transform:uppercase;margin:0}
+.dots{display:flex;gap:7px;justify-content:center;margin:auto 0 18px;padding-top:26px}
+.dot{width:8px;height:8px;border-radius:99px;background:var(--border);transition:.25s}
+.dot.on{width:26px;background:var(--accent)}
+.btn{border:0;border-radius:18px;padding:16px;font-size:16px;font-weight:700;width:100%;min-height:54px;margin-top:12px}
+.screen>.btn:first-child,.modal>.btn:first-child{margin-top:0}
+.btn:active{transform:scale(.98)}
+.btn:disabled{opacity:.45}
+.primary{background:var(--accent);color:var(--accent-text)}
+.ghost{background:var(--card);color:var(--text);border:1px solid var(--border)}
+.danger{background:none;color:var(--danger);border:1px solid var(--border)}
+.card{background:var(--card);border:1px solid var(--border);border-radius:22px;padding:16px;margin-top:12px;text-align:left;color:var(--text);width:100%;min-height:56px}
+.card.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.card b{display:block;font-size:16px;margin-bottom:4px}
+.card span{color:var(--muted);font-size:13px;line-height:1.4}
+.models{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:16px}
+.model{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:16px 6px;color:var(--text);text-align:center;min-height:104px}
+.model .ic{font-size:30px;display:block;margin-bottom:8px}
+.model b{font-size:16px}.model small{display:block;color:var(--faint);font-size:11px;margin-top:3px}
+.model.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+input[type=text],input[type=password],textarea{width:100%;background:var(--card2);border:1px solid var(--border);color:var(--text);border-radius:16px;padding:15px;outline:none}
+input:focus,textarea:focus{border-color:var(--accent)}
+.progress{height:6px;background:var(--border);border-radius:99px;overflow:hidden;margin:12px 0 20px;flex:none}
+.progress i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:.35s}
+.chips{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
+.chip{border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:99px;padding:11px 15px;font-size:14px;min-height:44px}
+.chip.sel{background:var(--accent);color:var(--accent-text);border-color:var(--accent);font-weight:700}
+.chip.urgent{border-color:var(--amber)}
+.spacer{flex:1;min-height:18px}
+.row{display:flex;align-items:center;gap:12px}
+.back{width:48px;height:48px;border-radius:16px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:26px;line-height:1;flex:none}
+.back:active{transform:scale(.94)}
+.addrow{display:flex;gap:9px;margin-top:14px}
+.addrow input{flex:1;min-width:0}
+.addbtn{width:54px;border:0;border-radius:16px;background:var(--accent);color:var(--accent-text);font-size:26px;font-weight:800;flex:none}
+.hint{color:var(--faint);font-size:12px;margin-top:8px;line-height:1.45}
+.seg{display:flex;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:4px;margin-top:12px}
+.seg button{flex:1;border:0;background:none;color:var(--muted);padding:12px 4px;border-radius:12px;font-weight:700;min-height:46px;font-size:14px}
+.seg button.sel{background:var(--accent);color:var(--accent-text)}
+.stepper{display:flex;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--border);border-radius:18px;padding:10px 14px;margin-top:12px}
+.stepper button{width:46px;height:46px;border-radius:13px;border:0;background:var(--card2);color:var(--text);font-size:21px}
+.hero{border-radius:26px;background:linear-gradient(135deg,#14532d,#0369a1);color:#fff;display:flex;align-items:flex-end;padding:18px;margin-top:14px;min-height:150px}
+.hero b{font-size:23px;line-height:1.15}
+.hero.hasimg{padding:0;overflow:hidden;position:relative}
+.hero.hasimg img{width:100%;height:220px;object-fit:cover;display:block}
+.hero.hasimg b{position:absolute;left:0;right:0;bottom:0;padding:34px 18px 16px;background:linear-gradient(to top,rgba(0,0,0,.72),transparent)}
+.cardimg{width:100%;height:140px;object-fit:cover;border-radius:16px;display:block;margin-bottom:12px}
+.badge{display:inline-block;background:rgba(34,197,94,.16);color:var(--accent);border-radius:99px;padding:6px 11px;font-size:12px;font-weight:700;margin:12px 6px 0 0}
+html.light .badge{color:#15803d}
+#bottomnav{display:none;flex:none;border-top:1px solid var(--border);background:var(--bg);padding:6px 18px calc(4px + env(safe-area-inset-bottom));z-index:20}
+#bottomnav.on{display:flex}
+#bottomnav button{flex:1;background:none;border:0;color:var(--faint);font-size:11px;font-weight:700;padding:6px;min-height:52px;position:relative}
+#bottomnav button i{display:block;font-style:normal;font-size:22px;margin-bottom:3px}
+#bottomnav button.sel{color:var(--accent)}
+.nbadge{position:absolute;top:2px;right:calc(50% - 24px);background:var(--accent);color:var(--accent-text);border-radius:99px;font-size:10px;padding:1px 6px}
+.item{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--border);border-radius:18px;padding:10px 12px;margin-top:10px;width:100%;color:var(--text);text-align:left}
+.item .ic{font-size:24px;flex:none}
+.item b{flex:1;font-size:15px;min-width:0}
+.item small{color:var(--muted);display:block;font-weight:400;font-size:12px;margin-top:2px}
+.mini{width:44px;height:44px;border-radius:13px;border:0;background:var(--card2);color:var(--text);font-size:17px;flex:none}
+.pill{font-size:11px;font-weight:800;border-radius:99px;padding:5px 8px;background:rgba(245,158,11,.16);color:var(--amber);flex:none}
+.pill.ok{background:rgba(34,197,94,.16);color:var(--accent)}
+.setrow{display:flex;align-items:center;gap:13px;width:100%;text-align:left;background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:18px;padding:14px;margin-top:10px;font-size:15px;min-height:60px}
+.setrow .ic{font-size:21px}.setrow b{flex:1}.setrow small{color:var(--muted);display:block;font-weight:400;font-size:12px;margin-top:2px}
+.setrow .chev{color:var(--faint);font-size:20px}
+.toggle{width:52px;height:30px;border-radius:99px;background:var(--accent);position:relative;flex:none}
+.toggle:after{content:'';position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;background:#fff}
+.toggle.off{background:var(--border)}.toggle.off:after{right:auto;left:3px}
+.spin{width:54px;height:54px;border-radius:50%;border:5px solid var(--border);border-top-color:var(--accent);margin:90px auto 22px;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.skel{height:16px;border-radius:8px;background:var(--card);margin:12px 30px;animation:pu 1.2s infinite}
+@keyframes pu{50%{opacity:.4}}
+.stepcard{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:14px;margin-top:10px}
+.stepcard .n{color:var(--accent);font-weight:800;font-size:12px;letter-spacing:1px;text-transform:uppercase}
+.setbadges span{display:inline-block;background:var(--card2);border:1px solid var(--border);border-radius:9px;padding:4px 8px;font-size:12px;font-weight:600;margin:8px 5px 0 0}
+.ingrow{display:flex;gap:9px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--border);font-size:15px}
+.dotok{width:9px;height:9px;border-radius:50%;background:var(--border);flex:none}
+.dotok.in{background:var(--accent)}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.actions .btn{margin:0}
+.row .btn{margin-top:0}
+.actions .full{grid-column:1/-1}
+/* Modales plein écran */
+.modal{position:fixed;inset:0;z-index:50;background:var(--bg);display:none;flex-direction:column;padding:calc(14px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom));overflow-y:auto}
+.modal.on{display:flex;animation:in .3s ease}
+.dials{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:16px}
+.dial{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:16px 6px;text-align:center}
+.dial small{color:var(--faint);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:1px}
+.dial b{display:block;font-size:19px;margin-top:6px}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:80;background:#14532d;color:#fff;border-radius:16px;padding:14px 16px;font-size:14px;font-weight:600;display:none;box-shadow:0 14px 34px rgba(0,0,0,.4)}
+#toast.err{background:#881337}#toast.warn{background:#92400e}
+pre.result{white-space:pre-wrap;word-break:break-word;background:var(--card);border:1px solid var(--border);border-radius:18px;padding:16px;font-size:14px;line-height:1.55;font-family:inherit}
+@media(min-width:700px){.screen,.modal{max-width:560px;margin:0 auto;width:100%}#topbar,#bottomnav{max-width:560px;margin:0 auto;width:100%}}
+</style>
 </head>
-<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200 flex flex-col">
+<body>
+<header id="topbar">
+  <button class="brand" onclick="goTab('create')" aria-label="Accueil">
+    <span class="logo"><img id="brandLogo" src="assets/logo-picto.png" alt="Cookly"></span>
+    <span><b>Cookly</b><small><span class="tmLabel">TM7</span> · <span id="modeLabel">…</span></small></span>
+  </button>
+  <button class="iconbtn" onclick="showScreen('s-settings')" aria-label="Réglages">⚙️</button>
+</header>
 
-    <!-- Toast Notification Container -->
-    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
+<main id="screens">
+<!-- Onboarding -->
+<section class="screen padtop" id="s-on1">
+  <img class="fulllogo" id="fullLogoOnboarding" src="assets/logo-dark.png" alt="Cookly">
+  <h1 class="center">Ton frigo décide,<br>ton Thermomix cuisine.</h1>
+  <p class="sub center">Cookly transforme ce que tu as déjà en recettes adaptées à ton modèle, en donnant la priorité à ce qui doit être mangé vite.</p>
+  <div class="dots"><span class="dot on"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  <button class="btn primary" onclick="showScreen('s-on2')">Continuer</button>
+</section>
+<section class="screen padtop" id="s-on2">
+  <div class="biglogo">⚖️</div>
+  <h1 class="center">Direct dans<br>Cookidoo.</h1>
+  <p class="sub center">La recette arrive dans « Mes créations », ingrédients liés aux étapes : la balance se déclenche en cuisine guidée.</p>
+  <div class="dots"><span class="dot"></span><span class="dot on"></span><span class="dot"></span><span class="dot"></span></div>
+  <button class="btn primary" onclick="showScreen('s-on-model')">Continuer</button>
+  <button class="btn ghost" onclick="showScreen('s-on1')">Retour</button>
+</section>
+<section class="screen padtop" id="s-on-model">
+  <p class="kicker">Ton appareil</p>
+  <h2 style="margin-top:8px">Quel Thermomix<br>tu as ?</h2>
+  <p class="sub">Les réglages, modes et températures seront adaptés à ton modèle. Modifiable dans ⚙️.</p>
+  <div class="models" id="modelsOn"></div>
+  <p class="hint" id="modelHint"></p>
+  <div class="dots" id="modelDots"><span class="dot"></span><span class="dot"></span><span class="dot on"></span><span class="dot"></span></div>
+  <button class="btn primary" id="modelContinueBtn" onclick="modelChosen()">Continuer</button>
+</section>
+<section class="screen padtop" id="s-login">
+  <p class="kicker" id="loginKicker">Dernière étape</p>
+  <h2 style="margin-top:8px">Comment tu te connectes ?</h2>
+  <p class="sub" id="loginStatus">Modifiable à tout moment dans les réglages ⚙️.</p>
+  <button class="card sel" id="mode-server" onclick="loginMode('server')"><b>☁️ Cloud</b><span>Mot de passe personnel. Génération + création Cookidoo.</span></button>
+  <button class="card" id="mode-key" onclick="loginMode('key')"><b>🔑 Ma clé Gemini</b><span>Génération seulement. La clé reste dans ce téléphone.</span></button>
+  <input id="loginSecret" type="password" autocomplete="current-password" placeholder="Mot de passe du serveur" style="margin-top:14px" onkeydown="if(event.key==='Enter')submitLogin()">
+  <div class="dots" id="loginDots"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot on"></span></div>
+  <button class="btn primary" id="loginBtn" onclick="submitLogin()">C'est parti</button>
+  <button class="btn ghost hidden" id="loginBackBtn" onclick="enterApp()">Retour à l'app</button>
+</section>
 
-    <!-- Header Navigation -->
-    <header class="sticky z-30" style="top: env(safe-area-inset-top)" bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
-        <div class="max-w-5xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-3">
-            <!-- Logo & Titre -->
-            <div class="flex items-center gap-2 sm:gap-2.5 cursor-pointer shrink-0" onclick="switchTab('generator')">
-                <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-brand-600 dark:bg-brand-500 flex items-center justify-center text-white shadow-sm shrink-0">
-                    <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z" />
-                    </svg>
-                </div>
-                <div class="min-w-0">
-                    <h1 class="font-bold text-sm sm:text-lg tracking-tight leading-none text-slate-900 dark:text-white flex items-center gap-1 sm:gap-1.5">
-                        <span class="hidden xs:inline sm:inline">ThermoFrigo</span>
-                        <span class="xs:hidden sm:hidden">TF</span>
-                        <span class="text-[10px] sm:text-xs font-semibold px-1.5 py-0.5 rounded-md bg-brand-100 text-brand-700 dark:bg-brand-900/60 dark:text-brand-300">TM7</span>
-                    </h1>
-                    <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden md:block">Anti-gaspi &amp; Cookidoo direct</p>
-                </div>
-            </div>
+<!-- Créer : wizard -->
+<section class="screen" id="s-w1">
+  <div class="row"><button class="back" onclick="goTab('create')" aria-label="Accueil">‹</button><p class="kicker">Créer · 1/3</p></div>
+  <div class="progress"><i style="width:33%"></i></div>
+  <h2>Qu'est-ce qu'on utilise ?</h2>
+  <div class="addrow"><input id="quickInput" type="text" placeholder="Un ingrédient à la volée…" autocomplete="off" onkeydown="if(event.key==='Enter')addQuick()"><button class="addbtn" onclick="addQuick()" aria-label="Ajouter">+</button></div>
+  <p class="hint">Ajoute à la volée, ou pioche dans ton frigo ci-dessous. 🟠 = à manger vite.</p>
+  <div class="chips" id="ingChips"></div>
+  <div class="spacer"></div>
+  <button class="btn primary" onclick="showScreen('s-w2')">Continuer</button>
+</section>
+<section class="screen" id="s-w2">
+  <div class="row"><button class="back" onclick="showScreen('s-w1')">‹</button><p class="kicker">Créer · 2/3</p></div>
+  <div class="progress"><i style="width:66%"></i></div>
+  <h2>Envie du moment ?</h2>
+  <div class="chips" id="moodChips"></div>
+  <input id="cravingInput" type="text" placeholder="Ou dis-le avec tes mots…" style="margin-top:16px" oninput="persistCraving()">
+  <div class="spacer"></div>
+  <button class="btn primary" onclick="showScreen('s-w3')">Continuer</button>
+</section>
+<section class="screen" id="s-w3">
+  <div class="row"><button class="back" onclick="showScreen('s-w2')">‹</button><p class="kicker">Créer · 3/3</p></div>
+  <div class="progress"><i style="width:100%"></i></div>
+  <h2>Le cadre</h2>
+  <div class="stepper"><span>Portions</span><span class="row"><button onclick="stepPortions(-1)">−</button><b id="portionsVal">2</b><button onclick="stepPortions(1)">+</button></span></div>
+  <p class="sub" style="margin:18px 0 0">Temps max</p>
+  <div class="seg" id="timeSeg">
+    <button data-t="20 minutes maximum" onclick="segPick(this)">20 min</button>
+    <button data-t="40 minutes maximum" class="sel" onclick="segPick(this)">40 min</button>
+    <button data-t="sans limite de temps" onclick="segPick(this)">1 h +</button>
+  </div>
+  <p class="sub" style="margin:18px 0 0">Régime</p>
+  <div class="chips" id="dietChips"></div>
+  <div class="spacer"></div>
+  <button class="btn primary" id="generateBtn" onclick="generate()">✨ Générer pour mon <span class="tmLabel">TM7</span></button>
+</section>
+<section class="screen" id="s-loading">
+  <div class="spin"></div><h2 class="center">Je compose…</h2>
+  <p class="sub center">Calibration des réglages <span class="tmLabel">TM7</span></p>
+  <div class="skel"></div><div class="skel" style="margin-right:90px"></div><div class="skel" style="margin-right:130px"></div>
+</section>
+<section class="screen" id="s-results">
+  <div class="row"><button class="back" onclick="showScreen('s-w1')">‹</button><div><p class="kicker">Tes recettes · <span class="tmLabel">TM7</span></p><h2 style="margin:2px 0 0">À toi de choisir</h2></div></div>
+  <div id="resultsList"></div>
+  <div class="spacer"></div>
+  <button class="btn ghost" onclick="generate()">🔄 Autres idées</button>
+</section>
+<section class="screen" id="s-detail">
+  <div class="row"><button class="back" onclick="backFromDetail()">‹</button><p class="kicker" id="detailKicker">Recette</p></div>
+  <div id="detailBody"></div>
+</section>
 
-            <!-- Navigation Onglets + Actions -->
-            <div class="flex items-center gap-1 sm:gap-2 min-w-0">
-                <nav class="flex bg-slate-100 dark:bg-slate-800 p-0.5 sm:p-1 rounded-xl shrink-0">
-                    <button id="tab-btn-generator" onclick="switchTab('generator')" class="px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-sm font-medium transition-all bg-white dark:bg-slate-700 text-brand-700 dark:text-white shadow-sm whitespace-nowrap">
-                        Frigo
-                    </button>
-                    <button id="tab-btn-saved" onclick="switchTab('saved')" class="px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-sm font-medium transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1 whitespace-nowrap">
-                        <span>Sauvés</span>
-                        <span id="saved-count-badge" class="px-1.5 py-0.2 text-[10px] font-bold rounded-full bg-brand-600 text-white hidden">0</span>
-                    </button>
-                </nav>
+<!-- Frigo -->
+<section class="screen" id="s-fridge">
+  <p class="kicker">Inventaire</p><h2 style="margin-top:6px">Mon frigo</h2>
+  <div class="addrow"><input id="fridgeInput" type="text" placeholder="Ajouter un ingrédient…" autocomplete="off" onkeydown="if(event.key==='Enter')addToFridge()"><button class="addbtn" onclick="addToFridge()">+</button></div>
+  <div class="seg" id="zoneSeg">
+    <button data-z="frigo" class="sel" onclick="zonePick(this)">❄️ Frigo</button>
+    <button data-z="congel" onclick="zonePick(this)">🧊 Congél.</button>
+    <button data-z="placard" onclick="zonePick(this)">🥫 Placard</button>
+  </div>
+  <div id="fridgeList"></div>
+  <div class="spacer"></div>
+  <p class="hint center">🔥 = à manger vite, proposé en premier dans « Créer ». Le frigo est une mémoire : dans « Créer », tu peux toujours ajouter à la volée sans passer par ici.</p>
+  <button class="btn danger hidden" id="clearFridgeBtn" onclick="clearFridge()">Vider l'inventaire</button>
+</section>
 
-                <!-- Bouton Installer l'App (PWA / Signet) -->
-                <button id="install-pwa-btn" onclick="triggerPwaInstall()" title="Installer l'application sur votre écran d'accueil" class="hidden inline-flex items-center justify-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl bg-brand-50 dark:bg-brand-950/70 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800 hover:bg-brand-100 dark:hover:bg-brand-900/70 text-xs font-semibold transition-colors shrink-0">
-                    <span class="text-sm leading-none">📲</span>
-                    <span class="hidden lg:inline">Installer l'app</span>
-                </button>
+<!-- Recettes -->
+<section class="screen" id="s-recipes">
+  <p class="kicker">Bibliothèque</p><h2 style="margin-top:6px">Mes recettes</h2>
+  <div id="savedList"></div>
+</section>
 
-                <!-- Bouton Guide Cookidoo / API -->
-                <button onclick="openModal('modal-bridge-info')" title="À propos de ThermoFrigo" class="p-1.5 sm:p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0">
-                    <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                </button>
+<!-- Réglages -->
+<section class="screen" id="s-settings">
+  <div class="row"><button class="back" onclick="goTab(state.tab)">‹</button><div><p class="kicker">Réglages</p><h2 style="margin:2px 0 0">À tout moment</h2></div></div>
+  <p class="sub" style="margin:16px 0 0">Mon Thermomix</p>
+  <div class="models" id="modelsSet" style="margin-top:10px"></div>
+  <p class="hint" id="modelHintSet"></p>
+  <button class="setrow" onclick="openLogin(false)"><span class="ic">🔐</span><b>Connexion<small id="setMode">…</small></b><span class="chev">›</span></button>
+  <button class="setrow" onclick="toggleTheme()"><span class="ic">🌙</span><b>Thème sombre<small>Barre de statut assortie</small></b><span class="toggle" id="themeToggle"></span></button>
+  <div class="stepper"><span>👥 Portions par défaut</span><span class="row"><button onclick="stepDefaultPortions(-1)">−</button><b id="defaultPortionsVal">2</b><button onclick="stepDefaultPortions(1)">+</button></span></div>
+  <p class="sub" style="margin:18px 0 0">🥗 Régimes &amp; allergies (toujours appliqués)</p>
+  <div class="chips" id="dietChipsSet"></div>
+  <input id="allergyInput" type="text" placeholder="Allergies, ex. arachides, crustacés…" style="margin-top:12px" oninput="persistSettings()">
+  <button class="setrow" onclick="exportData()"><span class="ic">💾</span><b>Exporter mes données<small>Inventaire, recettes, réglages (sans la clé)</small></b><span class="chev">›</span></button>
+  <label class="setrow" style="cursor:pointer"><span class="ic">📥</span><b>Importer mes données<small>Fichier exporté depuis l'app</small></b><span class="chev">›</span><input id="importFile" type="file" accept="application/json" class="hidden" onchange="importData(this)"></label>
+  <button class="setrow" onclick="triggerPwaInstall()"><span class="ic">📱</span><b>Installer l'app<small>Plein écran sur l'écran d'accueil</small></b><span class="chev">›</span></button>
+  <button class="setrow" onclick="showScreen('s-about')"><span class="ic">ℹ️</span><b>À propos<small>Comment ça marche, limites…</small></b><span class="chev">›</span></button>
+  <div class="spacer"></div>
+  <button class="btn danger" onclick="submitLogout()">Se déconnecter</button>
+</section>
+<section class="screen" id="s-about">
+  <div class="row"><button class="back" onclick="showScreen('s-settings')">‹</button><div><p class="kicker">À propos</p><h2 style="margin:2px 0 0">Cookly</h2></div></div>
+  <img class="fulllogo about" id="fullLogoAbout" src="assets/logo-dark.png" alt="Cookly">
+  <div class="card"><b>🥦 Le principe</b><span>Ton frigo décide, ton Thermomix cuisine : recettes générées par Gemini côté serveur, calibrées pour ton modèle (TM7, TM6 ou TM31), anti-gaspi d'abord.</span></div>
+  <div class="card"><b>⚖️ Création directe Cookidoo</b><span>« Créer dans Cookidoo » envoie la recette dans « Mes créations », ingrédients liés aux étapes pour que la balance se déclenche en cuisine guidée. Réservé au mode mot de passe du serveur. Cookidoo impose une limite quotidienne de création : si elle est atteinte, réessaie le lendemain.</span></div>
+  <div class="card"><b>🔑 Deux modes de connexion</b><span>Mot de passe du serveur : génération sur la clé du serveur + Cookidoo. Clé Gemini personnelle : génération seulement, la clé reste dans ce téléphone, jamais stockée côté serveur.</span></div>
+  <div class="card"><b>🧊 Tes données</b><span>Inventaire, recettes sauvegardées et réglages vivent dans ce navigateur. Pense à exporter depuis les réglages avant de changer de téléphone.</span></div>
+  <div class="card"><b>🎨 Image de recette</b><span>Le bouton « Illustrer » génère une image IA de la recette, uniquement quand tu le demandes : chaque image coûte une génération Gemini sur la clé utilisée (serveur ou personnelle), rien n'est généré automatiquement. L'image est compressée et conservée avec la recette enregistrée.</span></div>
+  <div class="card"><b>🍲 Modèles</b><span>TM7 : modes complets dont rissolage. TM6 : modes guidés, sans rissolage libre. TM31 : réglages classiques, étapes texte dans Cookidoo.</span></div>
+</section>
+</main>
 
-                <!-- Bouton Connexion (backend q1) -->
-                <button id="login-btn" onclick="openModal('modal-login')" title="Connexion" class="p-1.5 sm:p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors relative shrink-0">
-                    <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
-                    </svg>
-                    <span id="login-indicator" class="w-2 h-2 rounded-full bg-amber-500 absolute top-1 right-1"></span>
-                </button>
+<nav id="bottomnav">
+  <button data-tab="create" class="sel" onclick="goTab('create')"><i>✨</i>Créer</button>
+  <button data-tab="fridge" onclick="goTab('fridge')"><i>🧊</i>Frigo</button>
+  <button data-tab="recipes" onclick="goTab('recipes')"><i>📖</i>Recettes<span class="nbadge hidden" id="savedBadge">0</span></button>
+</nav>
 
-                <!-- Toggle Thème Clair / Sombre -->
-                <button id="theme-toggle" onclick="toggleTheme()" aria-label="Basculer le thème" class="p-1.5 sm:p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0">
-                    <svg id="icon-sun" class="w-4 h-4 sm:w-5 sm:h-5 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
-                    </svg>
-                    <svg id="icon-moon" class="w-4 h-4 sm:w-5 sm:h-5 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
-                    </svg>
-                </button>
-            </div>
-        </div>
-    </header>
+<!-- Cuisine guidée -->
+<div class="modal" id="modal-guided">
+  <div class="row"><button class="back" onclick="closeGuided()">✕</button><div style="flex:1;min-width:0"><p class="kicker">Cuisine guidée · <span class="tmLabel">TM7</span></p><h2 id="guidedTitle" style="margin:2px 0 0;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Recette</h2></div><span class="pill ok hidden" id="wakelockBadge">☀️ Écran actif</span></div>
+  <div class="progress"><i id="guidedProgress" style="width:0%"></i></div>
+  <p class="kicker" id="guidedCounter">Étape 1 / 1</p>
+  <div class="dials">
+    <div class="dial"><small>Temps</small><b id="dialTime">-</b></div>
+    <div class="dial"><small>Temp.</small><b id="dialTemp">-</b></div>
+    <div class="dial"><small>Vitesse</small><b id="dialSpeed">-</b></div>
+  </div>
+  <p id="guidedAccessory" class="badge hidden"></p>
+  <div class="stepcard"><p id="guidedInstruction" style="font-size:18px;line-height:1.55;margin:0"></p></div>
+  <div class="stepcard row" style="justify-content:space-between">
+    <b id="timerDisplay" style="font-size:22px;font-variant-numeric:tabular-nums">00:00</b>
+    <span class="row"><button class="mini" onclick="resetTimer()" aria-label="Réinitialiser">↺</button><button class="btn primary" id="timerBtn" style="width:auto;padding:12px 20px" onclick="toggleTimer()">Démarrer</button></span>
+  </div>
+  <p class="sub" style="margin:18px 0 4px">Ingrédients</p>
+  <div id="guidedIngredients"></div>
+  <div class="spacer"></div>
+  <div class="row" style="margin-top:16px">
+    <button class="btn ghost" id="guidedPrev" style="margin:0;flex:1" onclick="guidedStep(-1)">‹ Précédent</button>
+    <button class="btn primary" id="guidedNext" style="flex:2" onclick="guidedStep(1)">Étape suivante →</button>
+  </div>
+</div>
 
-    <!-- Main Content -->
-    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+<!-- Recherche Cookidoo -->
+<div class="modal" id="modal-search">
+  <div class="row"><button class="back" onclick="closeModal('modal-search')">‹</button><div><p class="kicker">Cookidoo</p><h2 style="margin:2px 0 0">Résultats</h2></div></div>
+  <pre class="result" id="searchResults" style="margin-top:16px">Recherche…</pre>
+</div>
 
-        <!-- VUE 1 : GÉNÉRATEUR & FRIGO -->
-        <div id="view-generator" class="space-y-8">
-            
-            <!-- Bannière Recette Partagée (visible uniquement si ouverture via lien partagé) -->
-            <div id="shared-recipe-banner" class="hidden bg-brand-50 dark:bg-brand-950/60 border border-brand-200 dark:border-brand-800 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                <div class="flex items-center gap-3">
-                    <span class="p-2 rounded-xl bg-brand-600 text-white">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
-                    </span>
-                    <div>
-                        <p class="text-sm font-semibold text-brand-900 dark:text-brand-100">Recette partagée ouverte</p>
-                        <p class="text-xs text-brand-700 dark:text-brand-300">Vous consultez une recette calibrée TM7 partagée via lien direct.</p>
-                    </div>
-                </div>
-                <button onclick="clearSharedRecipe()" class="text-xs font-medium px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 transition-colors">
-                    Fermer l'aperçu partagé
-                </button>
-            </div>
+<!-- Confirmation création Cookidoo -->
+<div class="modal" id="modal-create">
+  <div class="row"><button class="back" onclick="closeModal('modal-create')">‹</button><div><p class="kicker">Cookidoo · <span class="tmLabel">TM7</span></p><h2 style="margin:2px 0 0">Créer la recette ?</h2></div></div>
+  <p class="sub">Elle sera créée dans « Mes créations », ingrédients liés aux étapes pour la balance.</p>
+  <div id="createRecap"></div>
+  <div class="spacer"></div>
+  <button class="btn primary" id="createConfirmBtn" onclick="confirmCreate()">Créer dans Cookidoo</button>
+  <button class="btn ghost" onclick="closeModal('modal-create')">Annuler</button>
+</div>
 
-            <!-- Section Inventaire Frigo / Congélateur -->
-            <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 sm:p-6 space-y-5">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <h2 class="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                            <span>Qu'y a-t-il dans votre frigo ou congélateur ?</span>
-                        </h2>
-                        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-                            Ajoutez vos ingrédients et cliquez sur la flamme <span class="inline-flex items-center text-amber-500 font-semibold">🔥</span> pour ceux à écouler en priorité.
-                        </p>
-                    </div>
-                    <button id="clear-fridge-btn" onclick="clearInventory()" class="text-xs font-medium text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 px-2.5 py-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors hidden">
-                        Tout vider
-                    </button>
-                </div>
+<div id="toast" role="status"></div>
 
-                <!-- Barre d'ajout d'ingrédient -->
-                <div class="flex flex-col sm:flex-row gap-2.5">
-                    <div class="relative flex-1">
-                        <input 
-                            type="text" 
-                            id="ingredient-input" 
-                            placeholder="Ex: Blancs de poulet, courgettes, crème fraîche..." 
-                            class="w-full pl-4 pr-10 py-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition-all"
-                            onkeydown="handleIngredientKeydown(event)"
-                        >
-                        <button onclick="addIngredientFromInput()" aria-label="Ajouter" class="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg bg-brand-600 text-white hover:bg-brand-700 transition-colors">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-                        </button>
-                    </div>
+<script>
+'use strict';
+/* Clés historiques conservées : aucune perte de données à la migration. */
+const KEYS = {
+  INVENTORY: 'thermofrigo_tm7_inventory_v1',
+  CRAVING: 'thermofrigo_tm7_craving_v1',
+  SAVED: 'thermofrigo_tm7_saved_v1',
+  THEME: 'thermofrigo_tm7_theme_v1',
+  GEMINI_KEY: 'thermofrigo_tm7_gemini_key_v1',
+  ONBOARDED: 'thermofrigo_onboarded_v2',
+  DEVICE: 'thermofrigo_device_v1',
+  SETTINGS: 'thermofrigo_settings_v1',
+};
+const API_BASE = window.location.pathname.replace(/\/+$/, '');
+const DEVICE_HINTS = {
+  TM7: "Modes complets : rissolage, cuisson vapeur, mixage… Températures jusqu'à 160 °C.",
+  TM6: "Modes guidés Cookidoo, sans le rissolage libre du TM7.",
+  TM31: "Réglages classiques temps / température / vitesse, Varoma, sens inverse. Étapes texte dans Cookidoo.",
+};
+const MOODS = ['🍝 Réconfort','🥗 Léger','🌶️ Épicé','⚡ Express','👨‍👩‍👧 Familial','🎲 Surprends-moi'];
+const DIETS = ['Sans gluten','Végétarien','Végan','Sans lactose','Sans porc'];
+const QUICK = ['Œufs','Crème fraîche','Courgettes','Carottes','Oignons','Pâtes','Riz','Poulet','Fromage râpé','Tomates'];
+const ZONES = { frigo: '❄️ Frigo', congel: '🧊 Congélateur', placard: '🥫 Placard' };
 
-                    <!-- Sélecteur de zone (Frigo / Congélateur / Placard) -->
-                    <div class="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl shrink-0">
-                        <button type="button" onclick="setZone('frigo')" id="zone-btn-frigo" class="zone-btn flex-1 sm:flex-none px-3 py-2 rounded-lg text-xs font-semibold transition-all bg-white dark:bg-slate-700 text-brand-700 dark:text-white shadow-sm">
-                            ❄️ Frigo
-                        </button>
-                        <button type="button" onclick="setZone('congel')" id="zone-btn-congel" class="zone-btn flex-1 sm:flex-none px-3 py-2 rounded-lg text-xs font-semibold transition-all text-slate-600 dark:text-slate-300">
-                            🧊 Congél.
-                        </button>
-                        <button type="button" onclick="setZone('placard')" id="zone-btn-placard" class="zone-btn flex-1 sm:flex-none px-3 py-2 rounded-lg text-xs font-semibold transition-all text-slate-600 dark:text-slate-300">
-                            🥫 Placard
-                        </button>
-                    </div>
-                </div>
+const state = {
+  inventory: [], savedRecipes: [], generatedRecipes: [],
+  selected: new Set(), moods: new Set(), diets: new Set(),
+  device: null, authMode: null, loginChoice: 'server',
+  tab: 'create', detailFrom: 's-results', currentRecipe: null,
+  pendingCreate: null, portions: 2, zone: 'frigo',
+  settings: { defaultPortions: 2, diets: [], allergies: '' },
+  guided: null, guidedIdx: 0, timerLeft: 0, timerTotal: 0,
+  timerInt: null, timerRunning: false, wakeLock: null,
+  installPrompt: null, onboarded: false,
+};
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
+const store = {
+  get(k, fallback) { try { const v = localStorage.getItem(k); return v === null ? fallback : JSON.parse(v); } catch (e) { return fallback; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  raw(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
+};
 
-                <!-- Suggestions rapides -->
-                <div class="space-y-2">
-                    <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Ajout rapide :</span>
-                    <div id="quick-suggestions" class="flex flex-wrap gap-1.5">
-                        <!-- Injecté par JS -->
-                    </div>
-                </div>
+/* ---------- Thème / PWA ---------- */
+const THEME_BG = { dark: '#0b1220', light: '#f6f8f7' };
+function applyTheme(dark) {
+  document.documentElement.classList.toggle('light', !dark);
+  document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? THEME_BG.dark : THEME_BG.light);
+  $('themeToggle').classList.toggle('off', !dark);
+  initPwa(dark);
+}
+function isDark() { return !document.documentElement.classList.contains('light'); }
+function toggleTheme() {
+  const dark = !isDark();
+  try { localStorage.setItem(KEYS.THEME, dark ? 'dark' : 'light'); } catch (e) {}
+  applyTheme(dark);
+}
+function assetUrl(name) { return API_BASE + '/assets/' + name; }
+function initPwa(dark) {
+  try {
+    // Vrais logos Cookly servis par le backend, relatifs au sous-chemin.
+    $('apple-touch-icon-link').href = assetUrl('icon-apple-180.png');
+    $('favicon-link').href = assetUrl('favicon.png');
+    $('brandLogo').src = assetUrl('logo-picto.png');
+    const full = assetUrl(dark ? 'logo-dark.png' : 'logo-light.png');
+    $('fullLogoOnboarding').src = full;
+    $('fullLogoAbout').src = full;
+    const manifest = {
+      name: 'Cookly — Ton frigo décide, ton Thermomix cuisine',
+      short_name: 'Cookly',
+      description: 'Recettes Thermomix depuis ton frigo, création directe dans Cookidoo.',
+      start_url: window.location.pathname || './',
+      display: 'standalone',
+      background_color: dark ? THEME_BG.dark : THEME_BG.light,
+      theme_color: dark ? THEME_BG.dark : THEME_BG.light,
+      icons: [{ src: assetUrl('icon-android-192.png'), sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+              { src: assetUrl('icon-android.png'), sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+              { src: assetUrl('icon-apple.png'), sizes: '512x512', type: 'image/png', purpose: 'any' }],
+    };
+    $('pwa-manifest-link').href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }));
+  } catch (e) {}
+}
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); state.installPrompt = e; });
+async function triggerPwaInstall() {
+  if (state.installPrompt) {
+    state.installPrompt.prompt();
+    const { outcome } = await state.installPrompt.userChoice;
+    if (outcome === 'accepted') toast('Application installée !');
+    state.installPrompt = null;
+  } else {
+    toast("Sur iPhone : Partager → Sur l'écran d'accueil.", 'warn');
+  }
+}
 
-                <!-- Liste des ingrédients ajoutés (Tags) -->
-                <div id="inventory-container" class="pt-2 border-t border-slate-100 dark:border-slate-800">
-                    <div id="empty-inventory-msg" class="text-center py-6 text-slate-400 dark:text-slate-500 text-sm">
-                        Votre liste est vide. Ajoutez quelques ingrédients ci-dessus pour démarrer.
-                    </div>
-                    <div id="inventory-list" class="flex flex-wrap gap-2 hidden">
-                        <!-- Tags injectés par JS -->
-                    </div>
-                </div>
+/* ---------- Navigation ---------- */
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('on', s.id === id));
+  const el = $(id); if (el) el.scrollTop = 0;
+}
+function goTab(tab) {
+  state.tab = tab;
+  document.querySelectorAll('#bottomnav button').forEach((b) => b.classList.toggle('sel', b.dataset.tab === tab));
+  showScreen(tab === 'create' ? 's-w1' : tab === 'fridge' ? 's-fridge' : 's-recipes');
+  if (tab === 'fridge') renderFridge();
+  if (tab === 'recipes') renderSaved();
+  if (tab === 'create') renderIngChips();
+}
+function enterApp() {
+  $('topbar').classList.add('on');
+  $('bottomnav').classList.add('on');
+  goTab('create');
+}
+function openModal(id) { $(id).classList.add('on'); }
+function closeModal(id) { $(id).classList.remove('on'); }
+let toastTimer = null;
+function toast(msg, type) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = type === 'error' ? 'err' : type === 'warn' ? 'warn' : '';
+  t.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.style.display = 'none'; }, 3800);
+}
 
-                <!-- Envie du moment & Contraintes -->
-                <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
-                    <label for="craving-input" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        Envie du moment ou contrainte (optionnel)
-                    </label>
-                    <input 
-                        type="text" 
-                        id="craving-input" 
-                        placeholder="Ex: Plat réconfortant, prêt en moins de 25 min, cuisson tout-en-un Varoma, végétarien..."
-                        class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 transition-all"
-                        oninput="saveCravingToStorage()"
-                    >
-                    <!-- Raccourcis d'envies -->
-                    <div class="flex flex-wrap gap-1.5">
-                        <button type="button" onclick="appendCraving('Rapide (< 25 min)')" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand-50 dark:hover:bg-brand-900/40 text-slate-600 dark:text-slate-300 hover:text-brand-700 dark:hover:text-brand-300 transition-colors">⚡ Rapide (&lt; 25 min)</button>
-                        <button type="button" onclick="appendCraving('Tout-en-un Varoma')" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand-50 dark:hover:bg-brand-900/40 text-slate-600 dark:text-slate-300 hover:text-brand-700 dark:hover:text-brand-300 transition-colors">♨️ Tout-en-un Varoma</button>
-                        <button type="button" onclick="appendCraving('Réconfortant & crémeux')" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand-50 dark:hover:bg-brand-900/40 text-slate-600 dark:text-slate-300 hover:text-brand-700 dark:hover:text-brand-300 transition-colors">🍲 Réconfortant</button>
-                        <button type="button" onclick="appendCraving('Léger & équilibré')" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand-50 dark:hover:bg-brand-900/40 text-slate-600 dark:text-slate-300 hover:text-brand-700 dark:hover:text-brand-300 transition-colors">🥗 Léger</button>
-                        <button type="button" onclick="appendCraving('Sans surveillance (mijotage)')" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand-50 dark:hover:bg-brand-900/40 text-slate-600 dark:text-slate-300 hover:text-brand-700 dark:hover:text-brand-300 transition-colors">⏱️ Sans surveillance</button>
-                    </div>
-                </div>
+/* ---------- Modèle Thermomix ---------- */
+function renderModels() {
+  const html = ['TM7', 'TM6', 'TM31'].map((m) =>
+    `<button class="model${m === state.device ? ' sel' : ''}" onclick="setDevice('${m}')">
+       <span class="ic">🍲</span><b>${m}</b><small>${m === 'TM7' ? '2025' : m === 'TM6' ? '2019' : '2004'}</small>
+     </button>`).join('');
+  $('modelsOn').innerHTML = html;
+  $('modelsSet').innerHTML = html;
+  document.querySelectorAll('.tmLabel').forEach((e) => { e.textContent = state.device || 'TM7'; });
+  const hint = DEVICE_HINTS[state.device] || '';
+  $('modelHint').textContent = hint;
+  $('modelHintSet').textContent = hint;
+}
+function setDevice(m) {
+  state.device = m;
+  try { localStorage.setItem(KEYS.DEVICE, m); } catch (e) {}
+  renderModels();
+}
+function modelChosen() {
+  if (!state.device) setDevice('TM7');
+  if (state.onboarded) { enterApp(); return; }
+  openLogin(true);
+}
 
-                <!-- Bouton Principal d'action -->
-                <div class="pt-2">
-                    <button 
-                        id="generate-btn" 
-                        onclick="generateRecipes()" 
-                        class="w-full py-3.5 px-6 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-semibold text-sm sm:text-base shadow-md shadow-brand-600/20 transition-all flex items-center justify-center gap-2.5 disabled:opacity-60 disabled:cursor-not-allowed"
-                    >
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
-                        </svg>
-                        <span>Trouver ou inventer des recettes TM7</span>
-                    </button>
-                </div>
-            </section>
+/* ---------- Auth ---------- */
+function ownKey() { return store.raw(KEYS.GEMINI_KEY); }
+function setAuthMode(mode) {
+  state.authMode = mode;
+  $('modeLabel').textContent = mode === 'server' ? 'Cloud' : mode === 'own-key' ? 'Clé Gemini perso' : 'Non connecté';
+  $('setMode').textContent = mode === 'server' ? 'Cloud · connecté'
+    : mode === 'own-key' ? 'Clé Gemini personnelle · génération seulement' : 'Non connecté';
+}
+function loginMode(m) {
+  state.loginChoice = m;
+  $('mode-server').classList.toggle('sel', m === 'server');
+  $('mode-key').classList.toggle('sel', m === 'key');
+  const input = $('loginSecret');
+  input.placeholder = m === 'server' ? 'Mot de passe du serveur' : 'Clé API Gemini (AIza…)';
+  input.autocomplete = m === 'server' ? 'current-password' : 'off';
+}
+function openLogin(onboarding) {
+  $('loginKicker').textContent = onboarding ? 'Dernière étape' : 'Connexion';
+  $('loginDots').style.display = onboarding ? 'flex' : 'none';
+  $('loginBackBtn').classList.toggle('hidden', onboarding || !state.authMode);
+  $('loginBtn').textContent = onboarding ? "C'est parti" : 'Se connecter';
+  $('loginStatus').textContent = state.authMode
+    ? 'Mode actuel : ' + (state.authMode === 'server' ? 'cloud.' : 'clé Gemini personnelle.')
+    : 'Modifiable à tout moment dans les réglages ⚙️.';
+  showScreen('s-login');
+}
+async function apiFetch(path, options = {}) {
+  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+  if ((path === 'api/generate' || path === 'api/recipe-image') && state.authMode !== 'server' && ownKey()) {
+    headers['X-Gemini-Api-Key'] = ownKey();
+  }
+  const response = await fetch(API_BASE + '/' + path, { ...options, headers });
+  const data = await response.json().catch(() => ({}));
+  if (response.status === 401 && path !== 'api/login') {
+    if (state.authMode === 'server') setAuthMode(ownKey() ? 'own-key' : null);
+    openLogin(false);
+    throw new Error(data.detail || 'Connexion requise.');
+  }
+  if (!response.ok) throw new Error(data.detail || `Erreur serveur (HTTP ${response.status})`);
+  return data;
+}
+async function submitLogin() {
+  const input = $('loginSecret');
+  const value = input.value.trim();
+  if (state.loginChoice === 'key') {
+    if (!/^[A-Za-z0-9._\-]{20,200}$/.test(value)) { toast('Cette clé Gemini semble invalide (format inattendu).', 'error'); return; }
+    try { localStorage.setItem(KEYS.GEMINI_KEY, value); } catch (e) {}
+    input.value = '';
+    setAuthMode('own-key');
+    finishOnboarding();
+    toast('Clé personnelle enregistrée dans ce téléphone.');
+    return;
+  }
+  try {
+    await apiFetch('api/login', { method: 'POST', body: JSON.stringify({ password: value }) });
+    input.value = '';
+    setAuthMode('server');
+    finishOnboarding();
+    toast('Connecté.');
+  } catch (e) { toast(e.message, 'error'); }
+}
+function finishOnboarding() {
+  state.onboarded = true;
+  try { localStorage.setItem(KEYS.ONBOARDED, '1'); } catch (e) {}
+  enterApp();
+}
+async function submitLogout() {
+  await fetch(API_BASE + '/api/logout', { method: 'POST' }).catch(() => {});
+  try { localStorage.removeItem(KEYS.GEMINI_KEY); } catch (e) {}
+  setAuthMode(null);
+  $('topbar').classList.remove('on');
+  $('bottomnav').classList.remove('on');
+  openLogin(false);
+  toast('Déconnecté, clé personnelle effacée de ce téléphone.', 'warn');
+}
+function requireServer() {
+  if (state.authMode === 'server') return true;
+  toast("Réservé au mot de passe du serveur : c'est le compte Cookidoo de Quentin.", 'warn');
+  openLogin(false);
+  return false;
+}
 
-            <!-- Zone d'état de chargement (Skeleton) -->
-            <div id="loading-state" class="hidden space-y-4">
-                <div class="flex items-center justify-center gap-3 py-4 text-brand-600 dark:text-brand-400">
-                    <svg class="w-6 h-6 animate-spin" fill="none" viewBox="0 0 24 24">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                    <span class="font-medium text-sm sm:text-base animate-pulse-subtle">Calibration des vitesses, températures et temps TM7 en cours...</span>
-                </div>
-                <div class="grid grid-cols-1 gap-5">
-                    <div class="h-56 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 animate-pulse space-y-4">
-                        <div class="h-5 bg-slate-200 dark:bg-slate-800 rounded w-1/3"></div>
-                        <div class="h-4 bg-slate-200 dark:bg-slate-800 rounded w-2/3"></div>
-                        <div class="h-24 bg-slate-100 dark:bg-slate-800/60 rounded-xl"></div>
-                    </div>
-                    <div class="h-56 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 animate-pulse space-y-4">
-                        <div class="h-5 bg-slate-200 dark:bg-slate-800 rounded w-1/4"></div>
-                        <div class="h-4 bg-slate-200 dark:bg-slate-800 rounded w-1/2"></div>
-                        <div class="h-24 bg-slate-100 dark:bg-slate-800/60 rounded-xl"></div>
-                    </div>
-                </div>
-            </div>
+/* ---------- Inventaire ---------- */
+function persistInventory() { store.set(KEYS.INVENTORY, state.inventory); }
+function persistSaved() {
+  store.set(KEYS.SAVED, state.savedRecipes);
+  const b = $('savedBadge');
+  b.textContent = state.savedRecipes.length;
+  b.classList.toggle('hidden', state.savedRecipes.length === 0);
+}
+function persistCraving() {
+  try { localStorage.setItem(KEYS.CRAVING, $('cravingInput').value); } catch (e) {}
+}
+function persistSettings() {
+  state.settings.allergies = $('allergyInput').value.trim();
+  state.settings.diets = [...state.diets];
+  store.set(KEYS.SETTINGS, state.settings);
+}
+function normName(name) { const n = name.trim(); return n.charAt(0).toUpperCase() + n.slice(1); }
+function renderIngChips() {
+  const names = new Map();
+  state.inventory.forEach((i) => names.set(i.name.toLowerCase(), i));
+  state.selected.forEach((n) => { if (!names.has(n.toLowerCase())) names.set(n.toLowerCase(), { name: n, priority: false, quick: true }); });
+  QUICK.forEach((n) => { if (!names.has(n.toLowerCase())) names.set(n.toLowerCase(), { name: n, priority: false }); });
+  const items = [...names.values()].sort((a, b) => (b.priority - a.priority) || a.name.localeCompare(b.name));
+  $('ingChips').innerHTML = items.map((i) => {
+    const sel = state.selected.has(i.name);
+    return `<button class="chip${i.priority ? ' urgent' : ''}${sel ? ' sel' : ''}" onclick="toggleSelected('${esc(i.name).replace(/'/g, "\\'")}')">${i.priority ? '🟠 ' : ''}${esc(i.name)}</button>`;
+  }).join('');
+}
+function toggleSelected(name) {
+  state.selected.has(name) ? state.selected.delete(name) : state.selected.add(name);
+  renderIngChips();
+}
+function addQuick() {
+  const input = $('quickInput');
+  const raw = input.value.trim();
+  if (!raw) return;
+  raw.split(',').map((s) => s.trim()).filter(Boolean).forEach((n) => state.selected.add(normName(n)));
+  input.value = '';
+  renderIngChips();
+}
+function zonePick(btn) {
+  state.zone = btn.dataset.z;
+  document.querySelectorAll('#zoneSeg button').forEach((b) => b.classList.toggle('sel', b === btn));
+  renderFridge();
+}
+function addToFridge() {
+  const input = $('fridgeInput');
+  const raw = input.value.trim();
+  if (!raw) return;
+  raw.split(',').map((s) => s.trim()).filter(Boolean).forEach((n) => {
+    const name = normName(n);
+    if (state.inventory.some((i) => i.name.toLowerCase() === name.toLowerCase())) {
+      toast(`« ${name} » est déjà dans l'inventaire.`, 'warn'); return;
+    }
+    state.inventory.push({ id: 'ing_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), name, zone: state.zone, priority: false });
+  });
+  input.value = '';
+  persistInventory(); renderFridge(); renderIngChips();
+}
+function renderFridge() {
+  const items = state.inventory.filter((i) => i.zone === state.zone)
+    .sort((a, b) => (b.priority - a.priority) || a.name.localeCompare(b.name));
+  $('clearFridgeBtn').classList.toggle('hidden', state.inventory.length === 0);
+  $('fridgeList').innerHTML = items.length ? items.map((i) => `
+    <div class="item">
+      <span class="ic">${i.zone === 'congel' ? '🧊' : i.zone === 'placard' ? '🥫' : '❄️'}</span>
+      <b>${esc(i.name)}<small>${ZONES[i.zone] || ''}${i.priority ? ' · à manger vite' : ''}</small></b>
+      <button class="mini" onclick="togglePriority('${i.id}')" title="Prioritaire anti-gaspi" style="opacity:${i.priority ? 1 : 0.35}">🔥</button>
+      <button class="mini" onclick="editIngredient('${i.id}')" title="Renommer">✏️</button>
+      <button class="mini" onclick="removeIngredient('${i.id}')" title="Supprimer">✕</button>
+    </div>`).join('')
+    : `<p class="sub center" style="margin-top:34px">Rien ici pour le moment.<br>Ajoute un ingrédient ci-dessus.</p>`;
+}
+function togglePriority(id) {
+  const i = state.inventory.find((x) => x.id === id);
+  if (i) { i.priority = !i.priority; persistInventory(); renderFridge(); renderIngChips(); }
+}
+function editIngredient(id) {
+  const i = state.inventory.find((x) => x.id === id);
+  if (!i) return;
+  const name = prompt('Nom de l’ingrédient', i.name);
+  if (name && name.trim()) { i.name = normName(name); persistInventory(); renderFridge(); renderIngChips(); }
+}
+function removeIngredient(id) {
+  const i = state.inventory.find((x) => x.id === id);
+  state.inventory = state.inventory.filter((x) => x.id !== id);
+  if (i) state.selected.delete(i.name);
+  persistInventory(); renderFridge(); renderIngChips();
+}
+function clearFridge() {
+  if (!confirm("Vider tout l'inventaire ?")) return;
+  state.inventory = []; state.selected.clear();
+  persistInventory(); renderFridge(); renderIngChips();
+}
 
-            <!-- Section Résultats des Recettes -->
-            <section id="results-section" class="hidden space-y-5">
-                <div class="flex items-center justify-between">
-                    <h3 class="text-lg font-bold text-slate-900 dark:text-white">Propositions calibrées pour votre TM7</h3>
-                    <span class="text-xs text-slate-500 dark:text-slate-400">Cliquez sur une recette pour les étapes et l'envoi TM7</span>
-                </div>
-                <div id="recipes-container" class="space-y-6">
-                    <!-- Cartes de recettes injectées ici -->
-                </div>
-            </section>
-        </div>
-
-        <!-- VUE 2 : RECETTES SAUVEGARDÉES -->
-        <div id="view-saved" class="hidden space-y-6">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                    <h2 class="text-xl font-bold text-slate-900 dark:text-white">Mes recettes sauvegardées</h2>
-                    <p class="text-sm text-slate-500 dark:text-slate-400">Vos créations et sélections TM7 conservées localement sur cet appareil.</p>
-                </div>
-                <button onclick="switchTab('generator')" class="self-start sm:self-auto text-xs font-semibold px-3.5 py-2 rounded-xl bg-brand-600 text-white hover:bg-brand-700 transition-colors">
-                    + Nouvelle recherche
-                </button>
-            </div>
-
-            <div id="saved-empty-state" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-10 text-center space-y-3">
-                <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 mx-auto flex items-center justify-center text-slate-400">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>
-                </div>
-                <h3 class="font-semibold text-slate-800 dark:text-slate-200">Aucune recette sauvegardée</h3>
-                <p class="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-                    Générez des recettes à partir de votre frigo et cliquez sur l'icône signet pour les retrouver ici à tout moment.
-                </p>
-            </div>
-
-            <div id="saved-recipes-container" class="space-y-6">
-                <!-- Cartes sauvegardées injectées ici -->
-            </div>
-        </div>
-
-    </main>
-
-    <!-- Footer discret -->
-    <footer class="border-t border-slate-200 dark:border-slate-800 py-5 mt-12">
-        <div class="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
-            <p>ThermoFrigo TM7 — Application autonome compatible GitHub Pages.</p>
-            <div class="flex items-center gap-4">
-                <button onclick="openModal('modal-bridge-info')" class="hover:text-brand-600 dark:hover:text-brand-400 underline underline-offset-2">À propos &amp; Cookidoo</button>
-                <a href="https://cookidoo.fr" target="_blank" rel="noopener noreferrer" class="hover:text-brand-600 dark:hover:text-brand-400">Ouvrir Cookidoo.fr ↗</a>
-            </div>
-        </div>
-    </footer>
-
-    <!-- ===================================================================== -->
-    <!-- MODALE 1 : MODE CUISINE GUIDÉE PAS-À-PAS (PLEIN ÉCRAN / TABLETTE TM7) -->
-    <!-- ===================================================================== -->
-    <div id="modal-guided-cooking" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
-        <div class="bg-white dark:bg-slate-900 w-full max-w-3xl max-h-[94vh] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden">
-            <!-- Header Modale -->
-            <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 bg-slate-50 dark:bg-slate-900">
-                <div class="min-w-0">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-brand-600 dark:text-brand-400">Mode Cuisine Guidée TM7</span>
-                    <h3 id="guided-title" class="font-bold text-base sm:text-lg text-slate-900 dark:text-white truncate">Titre de la recette</h3>
-                </div>
-                <button onclick="closeModal('modal-guided-cooking')" class="p-2 rounded-xl bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
-            </div>
-
-            <!-- Barre de progression -->
-            <div class="w-full bg-slate-200 dark:bg-slate-800 h-1.5">
-                <div id="guided-progress-bar" class="bg-brand-600 h-1.5 transition-all duration-300" style="width: 0%"></div>
-            </div>
-
-            <!-- Contenu scrollable -->
-            <div class="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6">
-                
-                <!-- Étape 0 : Mise en place des ingrédients (Checklist) -->
-                <div id="guided-ingredients-panel" class="space-y-3">
-                    <div class="flex items-center justify-between">
-                        <h4 class="font-bold text-sm uppercase tracking-wider text-slate-500 dark:text-slate-400">1. Préparez &amp; pesez vos ingrédients</h4>
-                        <span class="text-xs text-slate-400">Cochez au fur et à mesure</span>
-                    </div>
-                    <div id="guided-ingredients-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <!-- Checkboxes ingrédients -->
-                    </div>
-                </div>
-
-                <!-- Étape active détaillée -->
-                <div id="guided-step-card" class="bg-brand-50/70 dark:bg-slate-800/90 border-2 border-brand-200 dark:border-brand-800/70 rounded-2xl p-5 sm:p-6 space-y-5">
-                    <div class="flex items-center justify-between">
-                        <span id="guided-step-counter" class="text-xs font-bold px-3 py-1 rounded-full bg-brand-600 text-white">Étape 1 / 5</span>
-                        <div class="flex items-center gap-2">
-                            <span id="wakelock-badge" class="hidden text-[11px] font-medium px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300" title="Écran maintenu allumé pendant la préparation">☀️ Écran actif</span>
-                            <span id="guided-accessory-badge" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 hidden">Accessoire</span>
-                        </div>
-                    </div>
-
-                    <!-- Paramètres Thermomix TM7 Géants (Cadran virtuel) -->
-                    <div class="grid grid-cols-3 gap-2.5 sm:gap-4 bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm text-center">
-                        <div class="flex flex-col items-center justify-center p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60">
-                            <span class="text-[10px] sm:text-xs font-semibold uppercase text-slate-400">Temps</span>
-                            <span id="dial-time" class="text-base sm:text-xl font-extrabold text-slate-900 dark:text-white mt-0.5">5 min</span>
-                        </div>
-                        <div class="flex flex-col items-center justify-center p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60">
-                            <span class="text-[10px] sm:text-xs font-semibold uppercase text-slate-400">Température</span>
-                            <span id="dial-temp" class="text-base sm:text-xl font-extrabold text-rose-600 dark:text-rose-400 mt-0.5">100°C</span>
-                        </div>
-                        <div class="flex flex-col items-center justify-center p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60">
-                            <span class="text-[10px] sm:text-xs font-semibold uppercase text-slate-400">Vitesse / Sens</span>
-                            <span id="dial-speed" class="text-base sm:text-xl font-extrabold text-brand-600 dark:text-brand-400 mt-0.5">🔄 Vit. 1</span>
-                        </div>
-                    </div>
-
-                    <!-- Instruction texte grand format -->
-                    <p id="guided-step-instruction" class="text-base sm:text-lg font-medium leading-relaxed text-slate-800 dark:text-slate-100">
-                        Instruction de l'étape...
-                    </p>
-
-                    <!-- Minuteur intégré pratique -->
-                    <div id="guided-timer-box" class="flex items-center justify-between bg-white dark:bg-slate-900 px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700">
-                        <div class="flex items-center gap-2.5">
-                            <svg class="w-5 h-5 text-brand-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                            <div>
-                                <span class="text-xs text-slate-500 block">Minuteur d'étape</span>
-                                <span id="timer-display" class="font-mono font-bold text-lg text-slate-900 dark:text-white">00:00</span>
-                            </div>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <button id="timer-toggle-btn" onclick="toggleStepTimer()" class="px-3.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition-colors">
-                                Démarrer
-                            </button>
-                            <button onclick="resetStepTimer()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-medium hover:bg-slate-200 transition-colors">
-                                Reset
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Navigation Footer Modale -->
-            <div class="px-5 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 flex items-center justify-between gap-3">
-                <button id="guided-prev-btn" onclick="changeGuidedStep(-1)" class="px-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-200 disabled:opacity-40">
-                    ← Précédent
-                </button>
-                <button id="guided-next-btn" onclick="changeGuidedStep(1)" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm">
-                    Étape suivante →
-                </button>
-            </div>
-        </div>
+/* ---------- Wizard ---------- */
+function renderChips(elId, items, set, onChange) {
+  $(elId).innerHTML = items.map((t) =>
+    `<button class="chip${set.has(t) ? ' sel' : ''}" onclick="chipToggle('${elId}','${esc(t).replace(/'/g, "\\'")}')">${esc(t)}</button>`).join('');
+}
+function chipToggle(elId, value) {
+  const set = elId === 'moodChips' ? state.moods : state.diets;
+  set.has(value) ? set.delete(value) : set.add(value);
+  renderChips('moodChips', MOODS, state.moods);
+  renderChips('dietChips', DIETS, state.diets);
+  renderChips('dietChipsSet', DIETS, state.diets);
+  persistSettings();
+}
+function segPick(btn) {
+  document.querySelectorAll('#timeSeg button').forEach((b) => b.classList.toggle('sel', b === btn));
+}
+function stepPortions(d) {
+  state.portions = Math.max(1, Math.min(12, state.portions + d));
+  $('portionsVal').textContent = state.portions;
+}
+function stepDefaultPortions(d) {
+  state.settings.defaultPortions = Math.max(1, Math.min(12, state.settings.defaultPortions + d));
+  $('defaultPortionsVal').textContent = state.settings.defaultPortions;
+  state.portions = state.settings.defaultPortions;
+  $('portionsVal').textContent = state.portions;
+  persistSettings();
+}
+async function generate() {
+  const cravingText = $('cravingInput').value.trim();
+  if (state.selected.size === 0 && !cravingText && state.moods.size === 0) {
+    toast("Ajoute au moins un ingrédient ou une envie.", 'warn');
+    showScreen('s-w1');
+    return;
+  }
+  const timeLabel = document.querySelector('#timeSeg button.sel')?.dataset.t || '';
+  const parts = [...state.moods, cravingText,
+    `${state.portions} portions`, timeLabel,
+    ...[...state.diets].map((d) => 'régime ' + d.toLowerCase()),
+    state.settings.allergies ? 'allergies : ' + state.settings.allergies : '',
+  ].filter(Boolean);
+  const inventory = [...state.selected].map((name) => {
+    const found = state.inventory.find((i) => i.name.toLowerCase() === name.toLowerCase());
+    return { name, zone: found ? found.zone : '', priority: found ? !!found.priority : false };
+  });
+  showScreen('s-loading');
+  try {
+    const data = await apiFetch('api/generate', {
+      method: 'POST',
+      body: JSON.stringify({ inventory, craving: parts.join(', '), device: state.device || 'TM7' }),
+    });
+    state.generatedRecipes = data.recipes || [];
+    if (!state.generatedRecipes.length) throw new Error('Aucune recette générée dans la réponse.');
+    renderResults();
+    showScreen('s-results');
+  } catch (e) {
+    toast(e.message, 'error');
+    showScreen('s-w3');
+  }
+}
+function recipeCard(r, from) {
+  const saved = state.savedRecipes.some((s) => s.title === r.title);
+  return `<button class="card" onclick="openDetail('${esc(r.id)}','${from}')">
+    ${r.image ? `<img class="cardimg" src="${r.image}" alt="">` : ''}
+    <b>${esc(r.title)}</b>
+    <span>${esc(r.description || '')}</span>
+    <span style="display:block;margin-top:8px">⏱️ ${esc(r.totalTime)} · 🍽️ ${esc(r.servings)} · ${r.ingredients.length} ingrédients · ${r.steps.length} étapes</span>
+    <span class="badge">${esc(r.device || state.device || 'TM7')}</span>
+    ${r.fridgeUsageSummary ? '<span class="badge">♻️ anti-gaspi</span>' : ''}
+    ${saved ? '<span class="badge">🔖 enregistrée</span>' : ''}
+  </button>`;
+}
+function renderResults() {
+  $('resultsList').innerHTML = state.generatedRecipes.map((r) => recipeCard(r, 's-results')).join('');
+}
+function renderSaved() {
+  $('savedList').innerHTML = state.savedRecipes.length
+    ? state.savedRecipes.map((r) => recipeCard(r, 's-recipes')).join('')
+    : `<p class="sub center" style="margin-top:40px">Aucune recette enregistrée.<br>Génère une recette puis touche 🔖.</p>`;
+  persistSaved();
+}
+function findRecipe(id) {
+  return state.generatedRecipes.find((r) => r.id === id)
+    || state.savedRecipes.find((r) => r.id === id)
+    || (state.currentRecipe && state.currentRecipe.id === id ? state.currentRecipe : null);
+}
+function openDetail(id, from) {
+  const r = findRecipe(id);
+  if (!r) return;
+  state.currentRecipe = r;
+  state.detailFrom = from || 's-results';
+  const saved = state.savedRecipes.some((s) => s.title === r.title);
+  const server = state.authMode === 'server';
+  $('detailKicker').textContent = 'Recette · ' + (r.device || state.device || 'TM7');
+  $('detailBody').innerHTML = `
+    <div class="hero${r.image ? ' hasimg' : ''}">${r.image ? `<img src="${r.image}" alt="">` : ''}<b>${esc(r.title)}</b></div>
+    <div><span class="badge">⏱ ${esc(r.totalTime)}</span><span class="badge">👥 ${esc(r.servings)}</span><span class="badge">${esc(r.device || state.device || 'TM7')}</span>${r.fridgeUsageSummary ? '<span class="badge">♻️ anti-gaspi</span>' : ''}</div>
+    <p class="sub" style="margin-top:14px">${esc(r.description || '')}</p>
+    ${r.fridgeUsageSummary ? `<p class="hint">♻️ ${esc(r.fridgeUsageSummary)}</p>` : ''}
+    <h2 style="font-size:19px;margin-top:22px">Ingrédients</h2>
+    ${r.ingredients.map((i) => `<div class="ingrow"><span class="dotok${i.inFridge ? ' in' : ''}"></span><b>${esc(i.quantity)}</b><span>${esc(i.name)}</span></div>`).join('')}
+    <h2 style="font-size:19px;margin-top:22px">Étapes</h2>
+    ${r.steps.map((st, i) => `<div class="stepcard">
+      <span class="n">Étape ${st.stepNumber || i + 1}</span>
+      <p style="margin:8px 0 0;line-height:1.55">${esc(st.instruction)}</p>
+      <div class="setbadges">
+        ${st.tmTime && st.tmTime !== '-' ? `<span>⏱️ ${esc(st.tmTime)}</span>` : ''}
+        ${st.tmTemp && st.tmTemp !== '-' ? `<span>🌡️ ${esc(st.tmTemp)}</span>` : ''}
+        ${st.tmSpeed && st.tmSpeed !== '-' ? `<span>${st.tmReverse ? '🔄 ' : '⚙️ '}${esc(st.tmSpeed)}</span>` : ''}
+        ${st.accessory ? `<span>🧰 ${esc(st.accessory)}</span>` : ''}
+      </div></div>`).join('')}
+    ${r.chefTip ? `<p class="hint" style="margin-top:14px">💡 ${esc(r.chefTip)}</p>` : ''}
+    <div class="actions">
+      <button class="btn primary full" onclick="openGuided('${esc(r.id)}')">👨‍🍳 Cuisine guidée</button>
+      <button class="btn ghost" ${server ? '' : 'disabled'} onclick="openCreate('${esc(r.id)}')">➕ Créer dans Cookidoo</button>
+      <button class="btn ghost" ${server ? '' : 'disabled'} onclick="searchCookidoo('${esc(r.id)}')">🔍 Chercher sur Cookidoo</button>
+      <button class="btn ghost" onclick="toggleSave('${esc(r.id)}')">${saved ? '🔖 Enregistrée' : '🔖 Enregistrer'}</button>
+      <button class="btn ghost" onclick="shareRecipe('${esc(r.id)}')">🔗 Partager</button>
+      <button class="btn ghost full" id="illustrateBtn" onclick="illustrate('${esc(r.id)}')">${r.image ? '🎨 Régénérer l\'image (payant à la demande)' : '🎨 Illustrer (image IA, à la demande)'}</button>
+      <button class="btn ghost full" onclick="showScreen('s-w1')">✨ Autre idée</button>
     </div>
-
-    <!-- ===================================================================== -->
-    <!-- MODALE 2 : BRIDGE COOKIDOO & AUTOMATISATION TM7                       -->
-    <!-- ===================================================================== -->
-    <div id="modal-bridge-info" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white dark:bg-slate-900 w-full max-w-2xl max-h-[90vh] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden">
-            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                <h3 class="font-bold text-lg text-slate-900 dark:text-white">À propos de ThermoFrigo</h3>
-                <button onclick="closeModal('modal-bridge-info')" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
-            </div>
-            <div class="p-6 overflow-y-auto space-y-5 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                <div class="p-4 rounded-xl bg-brand-50 dark:bg-brand-950/50 border border-brand-200 dark:border-brand-800/80 text-brand-900 dark:text-brand-200">
-                    <strong>ThermoFrigo</strong> génère des recettes calibrées Thermomix TM7 à partir de ton frigo, puis les crée <strong>directement dans Cookidoo</strong>. C’est une application personnelle, hébergée sur le serveur de Quentin et accessible via son réseau privé.
-                </div>
-
-                <div class="space-y-2">
-                    <h4 class="font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                        <span class="w-6 h-6 rounded-full bg-brand-600 text-white text-xs flex items-center justify-center font-bold">1</span>
-                        Génération Gemini côté serveur
-                    </h4>
-                    <p>En mode <strong>mot de passe du serveur</strong>, la génération utilise la clé Gemini stockée sur le serveur : elle ne transite jamais par ton navigateur. En mode <strong>clé personnelle</strong>, ta propre clé Gemini reste uniquement dans le <code>localStorage</code> de ton navigateur et n’est envoyée qu’au moment de générer, sans être stockée ni journalisée côté serveur.</p>
-                </div>
-
-                <div class="space-y-2">
-                    <h4 class="font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                        <span class="w-6 h-6 rounded-full bg-brand-600 text-white text-xs flex items-center justify-center font-bold">2</span>
-                        Création directe dans Cookidoo
-                    </h4>
-                    <p>Le bouton <strong>« Créer dans Cookidoo »</strong> crée la recette dans <em>Mes créations</em>, avec les ingrédients <strong>liés aux étapes</strong> pour que la balance du TM7 se déclenche en cuisine guidée, réglages TM7 inclus. Ce bouton (et la recherche Cookidoo) est réservé au mode mot de passe du serveur, car il utilise le compte Cookidoo de Quentin. Cookidoo impose une <strong>limite quotidienne de création</strong> : si elle est atteinte, réessaie le lendemain.</p>
-                </div>
-
-                <div class="space-y-2">
-                    <h4 class="font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                        <span class="w-6 h-6 rounded-full bg-brand-600 text-white text-xs flex items-center justify-center font-bold">3</span>
-                        Recherche Cookidoo
-                    </h4>
-                    <p><strong>« Chercher sur Cookidoo »</strong> retrouve des recettes officielles proches de la proposition générée, pour comparer avant de créer la tienne.</p>
-                </div>
-
-                <div class="space-y-2">
-                    <h4 class="font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                        <span class="w-6 h-6 rounded-full bg-brand-600 text-white text-xs flex items-center justify-center font-bold">4</span>
-                        Tes données restent chez toi
-                    </h4>
-                    <p>L’inventaire du frigo, l’envie du moment et les recettes sauvegardées sont conservés <strong>localement dans ton navigateur</strong> (<code>localStorage</code>), pas sur le serveur. Le mode cuisine guidée et le partage de recette par lien fonctionnent sans compte.</p>
-                </div>
-
-                <div class="space-y-2">
-                    <h4 class="font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                        <span class="w-6 h-6 rounded-full bg-brand-600 text-white text-xs flex items-center justify-center font-bold">5</span>
-                        Installer l’app (PWA)
-                    </h4>
-                    <p>Utilise le bouton <strong>« Installer l’app »</strong> (ou <em>Partager → Sur l’écran d’accueil</em> sur Safari iOS) pour l’utiliser en plein écran, à côté de ton TM7.</p>
-                </div>
-            </div>
-            <div class="px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-right">
-                <button onclick="closeModal('modal-bridge-info')" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700">Compris</button>
-            </div>
-        </div>
-    </div>
-
-
-    <!-- MODALE : CONNEXION (MOT DE PASSE SERVEUR OU CLÉ GEMINI PERSONNELLE) -->
-    <div id="modal-login" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white dark:bg-slate-900 w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl">
-            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                <h3 class="font-bold text-base text-slate-900 dark:text-white">Connexion</h3>
-                <button onclick="closeModal('modal-login')" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
-            </div>
-            <div class="px-6 py-5 space-y-5">
-                <p id="login-status-text" class="text-sm text-slate-600 dark:text-slate-300">Choisis ton mode d’accès.</p>
-
-                <div class="space-y-3">
-                    <p class="text-sm font-semibold text-slate-900 dark:text-white">Mot de passe du serveur</p>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">Accès complet : génération avec la clé Gemini du serveur et création directe dans Cookidoo.</p>
-                    <div>
-                        <label for="login-password-input" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Mot de passe</label>
-                        <input id="login-password-input" type="password" autocomplete="current-password" placeholder="Mot de passe de l’application"
-                            onkeydown="if (event.key === 'Enter') submitLogin()"
-                            class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2.5 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                    </div>
-                    <div class="flex justify-end">
-                        <button onclick="submitLogin()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors">Se connecter</button>
-                    </div>
-                </div>
-
-                <div class="flex items-center gap-3 text-xs text-slate-400 dark:text-slate-500">
-                    <span class="flex-1 border-t border-slate-200 dark:border-slate-700"></span>ou<span class="flex-1 border-t border-slate-200 dark:border-slate-700"></span>
-                </div>
-
-                <div class="space-y-3">
-                    <p class="text-sm font-semibold text-slate-900 dark:text-white">Utiliser ma propre clé Gemini</p>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">Génération uniquement, sur ton quota Gemini. Ta clé reste dans ce navigateur (<code>localStorage</code>), n’est ni stockée ni journalisée côté serveur. La recherche et la création Cookidoo restent réservées au mot de passe du serveur.</p>
-                    <div>
-                        <label for="login-gemini-key-input" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Clé API Gemini</label>
-                        <input id="login-gemini-key-input" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Colle ta clé Gemini"
-                            onkeydown="if (event.key === 'Enter') submitOwnKey()"
-                            class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2.5 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500">
-                    </div>
-                    <div class="flex justify-end">
-                        <button onclick="submitOwnKey()" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition-colors">Utiliser ma clé</button>
-                    </div>
-                </div>
-
-                <div class="pt-1 border-t border-slate-200 dark:border-slate-800 flex justify-start">
-                    <button onclick="submitLogout()" class="text-xs font-semibold text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200">Se déconnecter (efface aussi la clé personnelle de ce navigateur)</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODALE : RECHERCHE COOKIDOO DIRECTE -->
-    <div id="modal-cookidoo-search" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white dark:bg-slate-900 w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
-            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                <h3 class="font-bold text-base text-slate-900 dark:text-white">Recettes Cookidoo</h3>
-                <button onclick="closeModal('modal-cookidoo-search')" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
-            </div>
-            <div class="px-6 py-5 max-h-[70vh] overflow-y-auto">
-                <div id="cookidoo-search-results" class="text-sm text-slate-700 dark:text-slate-200 whitespace-pre-wrap break-words">Recherche sur Cookidoo…</div>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODALE : CRÉATION COOKIDOO DIRECTE (RÉCAPITULATIF + CONFIRMATION) -->
-    <div id="modal-cookidoo-create" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white dark:bg-slate-900 w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
-            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                <h3 class="font-bold text-base text-slate-900 dark:text-white">Créer dans Cookidoo</h3>
-                <button onclick="closeModal('modal-cookidoo-create')" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
-            </div>
-            <div class="px-6 py-5 space-y-4">
-                <p class="text-sm text-slate-600 dark:text-slate-300">Cette recette sera créée dans « Mes créations » de ton compte Cookidoo, ingrédients liés aux étapes pour la balance du TM7.</p>
-                <div id="cookidoo-create-recap" class="rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-4 py-3 text-slate-700 dark:text-slate-200 max-h-[50vh] overflow-y-auto"></div>
-                <div class="flex items-center justify-end gap-3">
-                    <button onclick="closeModal('modal-cookidoo-create')" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Annuler</button>
-                    <button id="cookidoo-create-confirm-btn" onclick="confirmCreateCookidoo()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-semibold transition-colors">Créer dans Cookidoo</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- ===================================================================== -->
-    <!-- MODALE 5 : GUIDE INSTALLATION PWA / SIGNET (iOS SAFARI & DESKTOP)     -->
-    <!-- ===================================================================== -->
-    <div id="modal-pwa-guide" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
-            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                <h3 class="font-bold text-base text-slate-900 dark:text-white">Installer ThermoFrigo comme App</h3>
-                <button onclick="closeModal('modal-pwa-guide')" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
-            </div>
-            <div class="p-6 space-y-4 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                <p>Cette application génère dynamiquement son manifeste PWA et ses icônes haute définition pour fonctionner en mode plein écran sans barre d'adresse :</p>
-                <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-2">
-                    <p class="font-bold text-slate-900 dark:text-white">📱 Sur iPhone / iPad (Safari) :</p>
-                    <ol class="list-decimal list-inside space-y-1 text-xs">
-                        <li>Appuyez sur l'icône <strong>Partager</strong> (carré avec flèche vers le haut) dans la barre du navigateur.</li>
-                        <li>Faites défiler et choisissez <strong>"Sur l'écran d'accueil"</strong>.</li>
-                        <li>Validez avec <strong>Ajouter</strong> : l'icône ThermoFrigo TM7 apparaît sur votre écran d'accueil.</li>
-                    </ol>
-                </div>
-                <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-2">
-                    <p class="font-bold text-slate-900 dark:text-white">💻 Sur Chrome / Edge / Android :</p>
-                    <p class="text-xs">Cliquez sur l'icône d'installation dans la barre d'adresse (ou menu ⋮ → <strong>Installer ThermoFrigo TM7</strong>).</p>
-                </div>
-            </div>
-            <div class="px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-right">
-                <button onclick="closeModal('modal-pwa-guide')" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700">Fermer</button>
-            </div>
-        </div>
-    </div>
-
-    <script>
-        /**
-         * ============================================================================
-         * ÉTAT GLOBAL & CONSTANTES DE STOCKAGE LOCAL
-         * ============================================================================
-         */
-        const STORAGE_KEYS = {
-            INVENTORY: 'thermofrigo_tm7_inventory_v1',
-            CRAVING: 'thermofrigo_tm7_craving_v1',
-            SAVED_RECIPES: 'thermofrigo_tm7_saved_v1',
-            THEME: 'thermofrigo_tm7_theme_v1',
-            GEMINI_KEY: 'thermofrigo_tm7_gemini_key_v1',
-        };
-
-
-        const QUICK_INGREDIENTS = [
-            { name: 'Œufs', zone: 'frigo' },
-            { name: 'Crème fraîche', zone: 'frigo' },
-            { name: 'Blancs de poulet', zone: 'frigo' },
-            { name: 'Courgettes', zone: 'frigo' },
-            { name: 'Carottes', zone: 'frigo' },
-            { name: 'Lardons', zone: 'frigo' },
-            { name: 'Fromage râpé', zone: 'frigo' },
-            { name: 'Saumon surgelé', zone: 'congel' },
-            { name: 'Petits pois', zone: 'congel' },
-            { name: 'Riz arborio', zone: 'placard' },
-            { name: 'Tomates concassées', zone: 'placard' },
-            { name: 'Oignons', zone: 'placard' }
-        ];
-
-        const state = {
-            inventory: [],
-            selectedZone: 'frigo',
-            craving: '',
-            generatedRecipes: [],
-            savedRecipes: [],
-            activeGuidedRecipe: null,
-            guidedStepIndex: 0,
-            timerSecondsRemaining: 0,
-            timerTotalSeconds: 0,
-            timerInterval: null,
-            timerRunning: false,
-            deferredInstallPrompt: null,
-            wakeLockSentinel: null,
-            pendingCookidooRecipe: null,
-            authMode: null // 'server' | 'own-key' | null
-        };
-
-        function loadPersistedState() {
-            try {
-                const rawInv = localStorage.getItem(STORAGE_KEYS.INVENTORY);
-                if (rawInv) state.inventory = JSON.parse(rawInv);
-
-                const rawCraving = localStorage.getItem(STORAGE_KEYS.CRAVING);
-                if (rawCraving) {
-                    state.craving = rawCraving;
-                    const cravingInput = document.getElementById('craving-input');
-                    if (cravingInput) cravingInput.value = rawCraving;
-                }
-
-                const rawSaved = localStorage.getItem(STORAGE_KEYS.SAVED_RECIPES);
-                if (rawSaved) state.savedRecipes = JSON.parse(rawSaved);
-            } catch (e) {
-                console.warn('Erreur lecture localStorage:', e);
-            }
-        }
-
-        /**
-         * ============================================================================
-         * INITIALISATION, PWA DYNAMIQUE (MANIFEST + ICÔNES CANVAS) & THÈME NATIF
-         * ============================================================================
-         */
-        function initApp() {
-            initTheme();
-            initPwaAndIcons();
-            loadPersistedState();
-            renderQuickSuggestions();
-            renderInventory();
-            renderSavedRecipes();
-            localStorage.removeItem('thermofrigo_tm7_apikey_v1'); // ancienne clé front historique, purgée
-            refreshSession();
-            checkUrlHashForSharedRecipe();
-        }
-
-        function initTheme() {
-            const savedTheme = localStorage.getItem(STORAGE_KEYS.THEME);
-            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-            const isDark = savedTheme ? savedTheme === 'dark' : prefersDark;
-            applyTheme(isDark);
-
-            window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
-                if (!localStorage.getItem(STORAGE_KEYS.THEME)) {
-                    applyTheme(e.matches);
-                }
-            });
-        }
-
-        // Couleurs de fond réelles de l'app (slate-50 / slate-950) :
-        // la barre de statut iOS/PWA suit le thème, jamais de bandeau blanc.
-        const THEME_BG = { light: '#f8fafc', dark: '#020617' };
-        function applyTheme(isDark) {
-            document.documentElement.classList.toggle('dark', isDark);
-            const bg = isDark ? THEME_BG.dark : THEME_BG.light;
-            document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', bg));
-        }
-
-        function toggleTheme() {
-            const isDark = !document.documentElement.classList.contains('dark');
-            localStorage.setItem(STORAGE_KEYS.THEME, isDark ? 'dark' : 'light');
-            applyTheme(isDark);
-        }
-
-        function generateAppIconDataUrl(size) {
-            const canvas = document.createElement('canvas');
-            canvas.width = size;
-            canvas.height = size;
-            const ctx = canvas.getContext('2d');
-
-            const grad = ctx.createLinearGradient(0, 0, size, size);
-            grad.addColorStop(0, '#3b77b5');
-            grad.addColorStop(1, '#203757');
-            ctx.fillStyle = grad;
-
-            const r = size * 0.22;
-            ctx.beginPath();
-            ctx.moveTo(r, 0);
-            ctx.lineTo(size - r, 0);
-            ctx.quadraticCurveTo(size, 0, size, r);
-            ctx.lineTo(size, size - r);
-            ctx.quadraticCurveTo(size, size, size - r, size);
-            ctx.lineTo(r, size);
-            ctx.quadraticCurveTo(0, size, 0, size - r);
-            ctx.lineTo(0, r);
-            ctx.quadraticCurveTo(0, 0, r, 0);
-            ctx.closePath();
-            ctx.fill();
-
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = size * 0.06;
-            ctx.beginPath();
-            ctx.arc(size / 2, size / 2, size * 0.3, 0, Math.PI * 2);
-            ctx.stroke();
-
-            ctx.fillStyle = '#ffffff';
-            ctx.font = `800 ${Math.round(size * 0.19)}px Inter, sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText('TM7', size / 2, size / 2 + size * 0.01);
-
-            return canvas.toDataURL('image/png');
-        }
-
-        function initPwaAndIcons() {
-            try {
-                const icon192 = generateAppIconDataUrl(192);
-                const icon512 = generateAppIconDataUrl(512);
-
-                const appleIcon = document.getElementById('apple-touch-icon-link');
-                const favIcon = document.getElementById('favicon-link');
-                if (appleIcon) appleIcon.href = icon192;
-                if (favIcon) favIcon.href = icon192;
-
-                const manifestObj = {
-                    name: 'ThermoFrigo TM7 — Assistant Recettes & Cookidoo',
-                    short_name: 'ThermoFrigo',
-                    description: 'Générez des recettes calibrées Thermomix TM7 depuis votre frigo et créez-les directement dans Cookidoo.',
-                    start_url: window.location.pathname || './',
-                    display: 'standalone',
-                    background_color: document.documentElement.classList.contains('dark') ? THEME_BG.dark : THEME_BG.light,
-                    theme_color: document.documentElement.classList.contains('dark') ? THEME_BG.dark : THEME_BG.light,
-                    icons: [
-                        { src: icon192, sizes: '192x192', type: 'image/png' },
-                        { src: icon512, sizes: '512x512', type: 'image/png' }
-                    ]
-                };
-
-                const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
-                const manifestLink = document.getElementById('pwa-manifest-link');
-                if (manifestLink) manifestLink.href = URL.createObjectURL(blob);
-            } catch (e) {
-                console.warn('Initialisation PWA/icônes ignorée:', e);
-            }
-
-            const installBtn = document.getElementById('install-pwa-btn');
-            const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-            if (installBtn && !isStandalone) {
-                installBtn.classList.remove('hidden');
-            }
-
-            window.addEventListener('beforeinstallprompt', (e) => {
-                e.preventDefault();
-                state.deferredInstallPrompt = e;
-                if (installBtn) installBtn.classList.remove('hidden');
-            });
-        }
-
-        async function triggerPwaInstall() {
-            if (state.deferredInstallPrompt) {
-                state.deferredInstallPrompt.prompt();
-                const { outcome } = await state.deferredInstallPrompt.userChoice;
-                if (outcome === 'accepted') {
-                    showToast('Application ThermoFrigo TM7 installée !', 'success');
-                }
-                state.deferredInstallPrompt = null;
-            } else {
-                openModal('modal-pwa-guide');
-            }
-        }
-
-        /**
-         * ============================================================================
-         * GESTION DE L'INVENTAIRE (FRIGO / CONGÉLATEUR / PLACARD)
-         * ============================================================================
-         */
-        function persistInventory() {
-            try {
-                localStorage.setItem(STORAGE_KEYS.INVENTORY, JSON.stringify(state.inventory));
-            } catch (e) {}
-        }
-
-        function persistSavedRecipes() {
-            try {
-                localStorage.setItem(STORAGE_KEYS.SAVED_RECIPES, JSON.stringify(state.savedRecipes));
-                updateSavedBadge();
-            } catch (e) {}
-        }
-
-        function updateSavedBadge() {
-            const badge = document.getElementById('saved-count-badge');
-            if (!badge) return;
-            if (state.savedRecipes.length > 0) {
-                badge.textContent = state.savedRecipes.length;
-                badge.classList.remove('hidden');
-            } else {
-                badge.classList.add('hidden');
-            }
-        }
-
-        function saveCravingToStorage() {
-            const input = document.getElementById('craving-input');
-            if (!input) return;
-            state.craving = input.value;
-            try {
-                localStorage.setItem(STORAGE_KEYS.CRAVING, state.craving);
-            } catch (e) {}
-        }
-
-        function appendCraving(text) {
-            const input = document.getElementById('craving-input');
-            if (!input) return;
-            const current = input.value.trim();
-            if (!current) {
-                input.value = text;
-            } else if (!current.toLowerCase().includes(text.toLowerCase())) {
-                input.value = `${current}, ${text}`;
-            }
-            saveCravingToStorage();
-        }
-
-        function setZone(zone) {
-            state.selectedZone = zone;
-            ['frigo', 'congel', 'placard'].forEach((z) => {
-                const btn = document.getElementById(`zone-btn-${z}`);
-                if (!btn) return;
-                if (z === zone) {
-                    btn.classList.add('bg-white', 'dark:bg-slate-700', 'text-brand-700', 'dark:text-white', 'shadow-sm');
-                    btn.classList.remove('text-slate-600', 'dark:text-slate-300');
-                } else {
-                    btn.classList.remove('bg-white', 'dark:bg-slate-700', 'text-brand-700', 'dark:text-white', 'shadow-sm');
-                    btn.classList.add('text-slate-600', 'dark:text-slate-300');
-                }
-            });
-        }
-
-        function handleIngredientKeydown(event) {
-            if (event.key === 'Enter') {
-                event.preventDefault();
-                addIngredientFromInput();
-            }
-        }
-
-        function addIngredientFromInput() {
-            const input = document.getElementById('ingredient-input');
-            if (!input) return;
-            const raw = input.value.trim();
-            if (!raw) return;
-
-            const items = raw.split(',').map((s) => s.trim()).filter(Boolean);
-            items.forEach((name) => addIngredient(name, state.selectedZone));
-            input.value = '';
-            input.focus();
-        }
-
-        function addIngredient(name, zone = 'frigo') {
-            const normalized = name.charAt(0).toUpperCase() + name.slice(1);
-            const exists = state.inventory.some((item) => item.name.toLowerCase() === normalized.toLowerCase());
-            if (exists) {
-                showToast(`"${normalized}" est déjà dans votre liste.`, 'info');
-                return;
-            }
-
-            state.inventory.push({
-                id: 'ing_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-                name: normalized,
-                zone: zone,
-                priority: false
-            });
-
-            persistInventory();
-            renderInventory();
-        }
-
-        function togglePriorityIngredient(id) {
-            const item = state.inventory.find((i) => i.id === id);
-            if (!item) return;
-            item.priority = !item.priority;
-            persistInventory();
-            renderInventory();
-        }
-
-        function removeIngredient(id) {
-            state.inventory = state.inventory.filter((i) => i.id !== id);
-            persistInventory();
-            renderInventory();
-        }
-
-        function clearInventory() {
-            state.inventory = [];
-            persistInventory();
-            renderInventory();
-            showToast('Inventaire vidé.', 'info');
-        }
-
-        function renderQuickSuggestions() {
-            const container = document.getElementById('quick-suggestions');
-            if (!container) return;
-            container.innerHTML = QUICK_INGREDIENTS.map((item) => {
-                const icon = item.zone === 'congel' ? '🧊' : item.zone === 'placard' ? '🥫' : '❄️';
-                return `
-                    <button
-                        type="button"
-                        onclick="addIngredient('${item.name.replace(/'/g, "\\'")}', '${item.zone}')"
-                        class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand-50 dark:hover:bg-brand-900/40 text-slate-700 dark:text-slate-300 hover:text-brand-700 dark:hover:text-brand-300 border border-slate-200/70 dark:border-slate-700/70 transition-colors"
-                    >
-                        + ${icon} ${escapeHtml(item.name)}
-                    </button>
-                `;
-            }).join('');
-        }
-
-        function renderInventory() {
-            const emptyMsg = document.getElementById('empty-inventory-msg');
-            const listEl = document.getElementById('inventory-list');
-            const clearBtn = document.getElementById('clear-fridge-btn');
-
-            if (!emptyMsg || !listEl || !clearBtn) return;
-
-            if (state.inventory.length === 0) {
-                emptyMsg.classList.remove('hidden');
-                listEl.classList.add('hidden');
-                clearBtn.classList.add('hidden');
-                listEl.innerHTML = '';
-                return;
-            }
-
-            emptyMsg.classList.add('hidden');
-            listEl.classList.remove('hidden');
-            clearBtn.classList.remove('hidden');
-
-            const zoneIcons = { frigo: '❄️', congel: '🧊', placard: '🥫' };
-
-            listEl.innerHTML = state.inventory.map((item) => `
-                <div class="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium border transition-all ${
-                    item.priority
-                        ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-200 shadow-sm'
-                        : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200'
-                }">
-                    <span>${zoneIcons[item.zone] || '❄️'}</span>
-                    <span>${escapeHtml(item.name)}</span>
-                    <button
-                        type="button"
-                        onclick="togglePriorityIngredient('${item.id}')"
-                        title="${item.priority ? 'Prioritaire (à consommer vite)' : 'Marquer comme prioritaire'}"
-                        class="p-1 rounded-lg transition-colors ${item.priority ? 'bg-amber-200/80 dark:bg-amber-800/70 text-amber-700 dark:text-amber-200' : 'opacity-45 hover:opacity-100 hover:bg-slate-200 dark:hover:bg-slate-700'}"
-                    >
-                        🔥
-                    </button>
-                    <button
-                        type="button"
-                        onclick="removeIngredient('${item.id}')"
-                        title="Supprimer"
-                        class="p-1 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
-                    >
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-                    </button>
-                </div>
-            `).join('');
-        }
-
-        /**
-         * ============================================================================
-         * GÉNÉRATION DE RECETTES CALIBRÉES THERMOMIX TM7 VIA GEMINI API (AVEC FALLBACK)
-         * ============================================================================
-         */
-
-        /**
-         * ============================================================================
-         * BACKEND Q1 : AUTH, GÉNÉRATION GEMINI SERVEUR, COOKIDOO DIRECT
-         * ============================================================================
-         */
-        // Base API déduite du chemin de la page : l'app peut être servie à la
-        // racine ou sous un sous-chemin (ex. /thermo-frigo via Tailscale Serve).
-        const API_BASE = window.location.pathname.replace(/\/+$/, '');
-        function ownGeminiKey() {
-            try { return localStorage.getItem(STORAGE_KEYS.GEMINI_KEY) || ''; } catch (e) { return ''; }
-        }
-
-        async function apiFetch(path, options = {}) {
-            const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
-            // Clé personnelle : uniquement pour la génération, uniquement si
-            // on n'est pas déjà connecté au serveur. Jamais ailleurs.
-            if (path === 'api/generate' && state.authMode !== 'server' && ownGeminiKey()) {
-                headers['X-Gemini-Api-Key'] = ownGeminiKey();
-            }
-            const response = await fetch(API_BASE + '/' + path, { ...options, headers });
-            const data = await response.json().catch(() => ({}));
-            if (response.status === 401) {
-                if (state.authMode === 'server') setAuthMode(ownGeminiKey() ? 'own-key' : null);
-                openModal('modal-login');
-                throw new Error(data.detail || 'Connexion requise.');
-            }
-            if (!response.ok) {
-                throw new Error(data.detail || `Erreur serveur (HTTP ${response.status})`);
-            }
-            return data;
-        }
-
-        function setAuthMode(mode) {
-            state.authMode = mode;
-            const indicator = document.getElementById('login-indicator');
-            const btn = document.getElementById('login-btn');
-            const statusText = document.getElementById('login-status-text');
-            const labels = {
-                'server': 'Connecté au serveur (génération + Cookidoo).',
-                'own-key': 'Clé Gemini personnelle active (génération uniquement).',
-                'null': 'Choisis ton mode d’accès.'
-            };
-            if (indicator) {
-                indicator.classList.remove('hidden', 'bg-amber-500', 'bg-emerald-500', 'bg-brand-500');
-                indicator.classList.add(mode === 'server' ? 'bg-emerald-500' : mode === 'own-key' ? 'bg-brand-500' : 'bg-amber-500');
-            }
-            if (btn) btn.title = labels[String(mode)];
-            if (statusText) statusText.textContent = labels[String(mode)];
-            // Les boutons Cookidoo des cartes déjà affichées suivent le mode.
-            if (state.generatedRecipes.length > 0) renderRecipesList(state.generatedRecipes, 'recipes-container');
-            renderSavedRecipes();
-        }
-
-        async function refreshSession() {
-            try {
-                const data = await fetch(API_BASE + '/api/session').then((r) => r.json());
-                if (data.authenticated) setAuthMode('server');
-                else setAuthMode(ownGeminiKey() ? 'own-key' : null);
-            } catch (e) {
-                setAuthMode(ownGeminiKey() ? 'own-key' : null);
-            }
-        }
-
-        function submitOwnKey() {
-            const input = document.getElementById('login-gemini-key-input');
-            const key = (input.value || '').trim();
-            if (!/^[A-Za-z0-9._\-]{20,200}$/.test(key)) {
-                showToast('Cette clé Gemini semble invalide (format inattendu).', 'error');
-                return;
-            }
-            try { localStorage.setItem(STORAGE_KEYS.GEMINI_KEY, key); } catch (e) {}
-            input.value = '';
-            setAuthMode('own-key');
-            closeModal('modal-login');
-            showToast('Clé personnelle enregistrée dans ce navigateur.', 'success');
-        }
-
-        function requireServerMode() {
-            if (state.authMode === 'server') return true;
-            showToast('Réservé au mot de passe du serveur : c’est le compte Cookidoo de Quentin.', 'warning');
-            openModal('modal-login');
-            return false;
-        }
-
-        async function submitLogin() {
-            const input = document.getElementById('login-password-input');
-            try {
-                await apiFetch('api/login', {
-                    method: 'POST',
-                    body: JSON.stringify({ password: input.value })
-                });
-                input.value = '';
-                setAuthMode('server');
-                closeModal('modal-login');
-                showToast('Connecté.', 'success');
-            } catch (error) {
-                showToast(error.message, 'error');
-            }
-        }
-
-        async function submitLogout() {
-            await fetch(API_BASE + '/api/logout', { method: 'POST' }).catch(() => {});
-            try { localStorage.removeItem(STORAGE_KEYS.GEMINI_KEY); } catch (e) {}
-            setAuthMode(null);
-            closeModal('modal-login');
-            showToast('Déconnecté, clé personnelle effacée de ce navigateur.', 'info');
-        }
-
-        async function generateRecipes() {
-            const cravingVal = (document.getElementById('craving-input')?.value || '').trim();
-            if (state.inventory.length === 0 && !cravingVal) {
-                showToast('Ajoutez au moins un ingrédient ou indiquez votre envie du moment.', 'warning');
-                document.getElementById('ingredient-input')?.focus();
-                return;
-            }
-            const btn = document.getElementById('generate-btn');
-            const loadingEl = document.getElementById('loading-state');
-            const resultsSection = document.getElementById('results-section');
-            btn.disabled = true;
-            loadingEl.classList.remove('hidden');
-            resultsSection.classList.add('hidden');
-            document.getElementById('shared-recipe-banner')?.classList.add('hidden');
-            try {
-                const data = await apiFetch('api/generate', {
-                    method: 'POST',
-                    body: JSON.stringify({ inventory: state.inventory, craving: cravingVal })
-                });
-                state.generatedRecipes = data.recipes || [];
-                if (state.generatedRecipes.length === 0) {
-                    throw new Error('Aucune recette générée dans la réponse.');
-                }
-                renderRecipesList(state.generatedRecipes, 'recipes-container');
-                resultsSection.classList.remove('hidden');
-                resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            } catch (error) {
-                console.error('Erreur génération TM7:', error);
-                showToast(error.message, 'error');
-            } finally {
-                btn.disabled = false;
-                loadingEl.classList.add('hidden');
-            }
-        }
-
-        async function searchCookidoo(recipeId) {
-            if (!requireServerMode()) return;
-            const recipe = findRecipeById(recipeId);
-            if (!recipe) return;
-            const resultsEl = document.getElementById('cookidoo-search-results');
-            resultsEl.textContent = 'Recherche sur Cookidoo…';
-            openModal('modal-cookidoo-search');
-            try {
-                const data = await apiFetch('api/cookidoo/search', {
-                    method: 'POST',
-                    body: JSON.stringify({
-                        query: recipe.cookidooSearchQuery || recipe.title,
-                        ingredients: state.inventory.map((i) => i.name),
-                        max_results: 10
-                    })
-                });
-                resultsEl.textContent = data.result || 'Aucun résultat Cookidoo.';
-            } catch (error) {
-                resultsEl.textContent = error.message;
-            }
-        }
-
-        function openCreateCookidooModal(recipeId) {
-            if (!requireServerMode()) return;
-            const recipe = findRecipeById(recipeId);
-            if (!recipe) return;
-            if (!recipe.canonical) {
-                showToast('Cette recette ne contient pas les données de création Cookidoo. Régénérez-la.', 'warning');
-                return;
-            }
-            state.pendingCookidooRecipe = recipe;
-            document.getElementById('cookidoo-create-recap').innerHTML = `
-                <p class="font-bold text-slate-900 dark:text-white">${escapeHtml(recipe.title)}</p>
-                <p class="text-xs mt-1">⏱️ ${escapeHtml(recipe.totalTime)} • 🍽️ ${escapeHtml(recipe.servings)} • ${recipe.ingredients.length} ingrédients • ${recipe.steps.length} étapes TM7</p>
-                <ul class="list-disc pl-5 mt-2 text-xs space-y-0.5">
-                    ${recipe.ingredients.map((ing) => `<li>${escapeHtml(ing.quantity)} ${escapeHtml(ing.name)}</li>`).join('')}
-                </ul>`;
-            openModal('modal-cookidoo-create');
-        }
-
-        async function confirmCreateCookidoo() {
-            const recipe = state.pendingCookidooRecipe;
-            if (!recipe || !recipe.canonical) return;
-            const btn = document.getElementById('cookidoo-create-confirm-btn');
-            btn.disabled = true;
-            btn.textContent = 'Création en cours…';
-            try {
-                const data = await apiFetch('api/cookidoo/create', {
-                    method: 'POST',
-                    body: JSON.stringify({ recipe: recipe.canonical, confirm: true })
-                });
-                closeModal('modal-cookidoo-create');
-                showToast('Recette créée dans Cookidoo !', 'success');
-                if (data.result) console.info('Cookidoo:', data.result);
-            } catch (error) {
-                showToast(error.message, 'error');
-            } finally {
-                btn.disabled = false;
-                btn.textContent = 'Créer dans Cookidoo';
-            }
-        }
-
-        /**
-         * ============================================================================
-         * RENDU DES CARTES RECETTES & ACTIONS (CUISINE GUIDÉE / COOKIDOO / PARTAGE)
-         * ============================================================================
-         */
-        function renderRecipesList(recipes, containerId) {
-            const container = document.getElementById(containerId);
-            if (!container) return;
-
-            container.innerHTML = recipes.map((recipe) => {
-                const isSaved = state.savedRecipes.some((s) => s.title === recipe.title);
-                const isCookidooStyle = (recipe.type || '').toLowerCase().includes('cookidoo');
-                const cookidooUrl = `https://cookidoo.fr/search/fr-FR?query=${encodeURIComponent(recipe.cookidooSearchQuery || recipe.title)}`;
-
-                return `
-                    <article class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden transition-all hover:border-brand-300 dark:hover:border-brand-700">
-                        <div class="p-5 sm:p-6 space-y-4">
-                            <!-- En-tête carte -->
-                            <div class="flex flex-wrap items-start justify-between gap-3">
-                                <div class="space-y-1.5 flex-1 min-w-[220px]">
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${
-                                            isCookidooStyle
-                                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                                                : 'bg-brand-100 text-brand-800 dark:bg-brand-950 dark:text-brand-300'
-                                        }">
-                                            ${isCookidooStyle ? '🟢 Style Cookidoo' : '✨ Création sur-mesure TM7'}
-                                        </span>
-                                        <span class="text-xs text-slate-500 dark:text-slate-400">⏱️ ${escapeHtml(recipe.totalTime)} • 🍽️ ${escapeHtml(recipe.servings)} • 📊 ${escapeHtml(recipe.difficulty)}</span>
-                                    </div>
-                                    <h4 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white leading-snug">
-                                        ${escapeHtml(recipe.title)}
-                                    </h4>
-                                </div>
-
-                                <!-- Boutons rapides icônes (Sauvegarder & Partager) -->
-                                <div class="flex items-center gap-1.5">
-                                    <button
-                                        type="button"
-                                        onclick='toggleSaveRecipe(${JSON.stringify(recipe.id)})'
-                                        title="${isSaved ? 'Retirer des sauvegardées' : 'Sauvegarder cette recette'}"
-                                        class="p-2 rounded-xl border transition-colors ${
-                                            isSaved
-                                                ? 'bg-brand-50 dark:bg-brand-950 border-brand-300 dark:border-brand-700 text-brand-600 dark:text-brand-400'
-                                                : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100'
-                                        }"
-                                    >
-                                        <svg class="w-4 h-4" fill="${isSaved ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onclick='shareRecipeLink(${JSON.stringify(recipe.id)})'
-                                        title="Copier le lien de partage direct"
-                                        class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 transition-colors"
-                                    >
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
-                                    </button>
-                                </div>
-                            </div>
-
-                            <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                                ${escapeHtml(recipe.description)}
-                            </p>
-
-                            ${recipe.fridgeUsageSummary ? `
-                                <div class="text-xs px-3 py-2 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/50 text-emerald-900 dark:text-emerald-200">
-                                    <strong>♻️ Anti-gaspi :</strong> ${escapeHtml(recipe.fridgeUsageSummary)}
-                                </div>
-                            ` : ''}
-
-                            <!-- Ingrédients & Étapes (Accordéon natif propre) -->
-                            <details class="group rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80">
-                                <summary class="px-4 py-3 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200 cursor-pointer flex items-center justify-between select-none">
-                                    <span>Voir les ${recipe.ingredients.length} ingrédients &amp; ${recipe.steps.length} étapes TM7</span>
-                                    <span class="text-slate-400 group-open:rotate-180 transition-transform">▼</span>
-                                </summary>
-                                <div class="px-4 pb-4 pt-2 border-t border-slate-200/70 dark:border-slate-700/70 space-y-4">
-                                    <!-- Liste ingrédients -->
-                                    <div>
-                                        <h5 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Ingrédients</h5>
-                                        <ul class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs sm:text-sm">
-                                            ${recipe.ingredients.map((ing) => `
-                                                <li class="flex items-center gap-2">
-                                                    <span class="w-2 h-2 rounded-full ${ing.inFridge ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}"></span>
-                                                    <span class="font-medium text-slate-800 dark:text-slate-200">${escapeHtml(ing.quantity)}</span>
-                                                    <span class="text-slate-600 dark:text-slate-300">${escapeHtml(ing.name)}</span>
-                                                </li>
-                                            `).join('')}
-                                        </ul>
-                                    </div>
-
-                                    <!-- Liste étapes -->
-                                    <div class="space-y-2">
-                                        <h5 class="text-xs font-bold uppercase tracking-wider text-slate-400">Étapes Thermomix TM7</h5>
-                                        <ol class="space-y-2.5">
-                                            ${recipe.steps.map((st, i) => `
-                                                <li class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-700/70 space-y-1.5">
-                                                    <div class="flex flex-wrap items-center justify-between gap-2">
-                                                        <span class="text-xs font-bold text-brand-600 dark:text-brand-400">Étape ${st.stepNumber || i + 1}</span>
-                                                        <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono font-semibold">
-                                                            ${st.tmTime && st.tmTime !== '-' ? `<span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">⏱️ ${escapeHtml(st.tmTime)}</span>` : ''}
-                                                            ${st.tmTemp && st.tmTemp !== '-' ? `<span class="px-2 py-0.5 rounded bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300">🌡️ ${escapeHtml(st.tmTemp)}</span>` : ''}
-                                                            ${st.tmSpeed && st.tmSpeed !== '-' ? `<span class="px-2 py-0.5 rounded bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300">${st.tmReverse ? '🔄 ' : '⚙️ '}${escapeHtml(st.tmSpeed)}</span>` : ''}
-                                                            ${st.accessory ? `<span class="px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300">🧰 ${escapeHtml(st.accessory)}</span>` : ''}
-                                                        </div>
-                                                    </div>
-                                                    <p class="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">${escapeHtml(st.instruction)}</p>
-                                                </li>
-                                            `).join('')}
-                                        </ol>
-                                    </div>
-
-                                    ${recipe.chefTip ? `
-                                        <p class="text-xs text-slate-500 dark:text-slate-400 italic">💡 Astuce TM7 : ${escapeHtml(recipe.chefTip)}</p>
-                                    ` : ''}
-                                </div>
-                            </details>
-
-                            <!-- Barre d'actions principales (TM7 + Cookidoo) -->
-                            <div class="pt-2 flex flex-wrap items-center gap-2.5">
-                                <button
-                                    type="button"
-                                    onclick='openGuidedCooking(${JSON.stringify(recipe.id)})'
-                                    class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors flex items-center justify-center gap-2"
-                                >
-                                    <span>👨‍🍳 Lancer sur mon TM7</span>
-                                </button>
-
-                                <button
-                                    type="button"
-                                    ${state.authMode !== 'server' ? 'disabled title="Réservé au mot de passe du serveur"' : ''}
-                                    onclick='searchCookidoo(${JSON.stringify(recipe.id)})'
-                                    class="flex-1 sm:flex-none px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors flex items-center justify-center gap-1.5"
-                                >
-                                    <span>🔍 Chercher sur Cookidoo</span>
-                                </button>
-
-                                <button
-                                    type="button"
-                                    ${state.authMode !== 'server' ? 'disabled title="Réservé au mot de passe du serveur"' : ''}
-                                    onclick='openCreateCookidooModal(${JSON.stringify(recipe.id)})'
-                                    class="flex-1 sm:flex-none px-3.5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors flex items-center justify-center gap-1.5"
-                                >
-                                    <span>➕ Créer dans Cookidoo</span>
-                                </button>
-                            </div>
-                        </div>
-                    </article>
-                `;
-            }).join('');
-        }
-
-        function findRecipeById(recipeId) {
-            return (
-                state.generatedRecipes.find((r) => r.id === recipeId) ||
-                state.savedRecipes.find((r) => r.id === recipeId) ||
-                state.activeGuidedRecipe
-            );
-        }
-
-        function toggleSaveRecipe(recipeId) {
-            const recipe = findRecipeById(recipeId);
-            if (!recipe) return;
-
-            const existingIdx = state.savedRecipes.findIndex((r) => r.title === recipe.title);
-            if (existingIdx >= 0) {
-                state.savedRecipes.splice(existingIdx, 1);
-                showToast('Recette retirée de vos sauvegardes.', 'info');
-            } else {
-                state.savedRecipes.unshift({ ...recipe });
-                showToast('Recette sauvegardée localement !', 'success');
-            }
-
-            persistSavedRecipes();
-            if (state.generatedRecipes.length > 0) {
-                renderRecipesList(state.generatedRecipes, 'recipes-container');
-            }
-            renderSavedRecipes();
-        }
-
-        function renderSavedRecipes() {
-            updateSavedBadge();
-            const emptyState = document.getElementById('saved-empty-state');
-            const container = document.getElementById('saved-recipes-container');
-            if (!emptyState || !container) return;
-
-            if (state.savedRecipes.length === 0) {
-                emptyState.classList.remove('hidden');
-                container.classList.add('hidden');
-                container.innerHTML = '';
-                return;
-            }
-
-            emptyState.classList.add('hidden');
-            container.classList.remove('hidden');
-            renderRecipesList(state.savedRecipes, 'saved-recipes-container');
-        }
-
-        /**
-         * ============================================================================
-         * PARTAGE PAR LIEN URL (#recipe=...) & NAVIGATION PAR ONGLETS
-         * ============================================================================
-         */
-        function shareRecipeLink(recipeId) {
-            const recipe = findRecipeById(recipeId);
-            if (!recipe) return;
-
-            try {
-                const jsonStr = JSON.stringify(recipe);
-                const encoded = btoa(unescape(encodeURIComponent(jsonStr)));
-                const shareUrl = `${window.location.origin}${window.location.pathname}#recipe=${encoded}`;
-                copyToClipboard(shareUrl, 'Lien de partage direct copié dans le presse-papiers !');
-            } catch (e) {
-                showToast('Impossible de générer le lien de partage.', 'error');
-            }
-        }
-
-        function checkUrlHashForSharedRecipe() {
-            const hash = window.location.hash || '';
-            if (!hash.startsWith('#recipe=')) return;
-
-            try {
-                const encoded = hash.slice('#recipe='.length);
-                const jsonStr = decodeURIComponent(escape(atob(encoded)));
-                const sharedRecipe = JSON.parse(jsonStr);
-                if (sharedRecipe && sharedRecipe.title && Array.isArray(sharedRecipe.steps)) {
-                    sharedRecipe.id = sharedRecipe.id || 'shared_' + Date.now();
-                    state.generatedRecipes = [sharedRecipe];
-                    renderRecipesList(state.generatedRecipes, 'recipes-container');
-                    document.getElementById('results-section')?.classList.remove('hidden');
-                    document.getElementById('shared-recipe-banner')?.classList.remove('hidden');
-                }
-            } catch (e) {
-                console.warn('Lien partagé invalide:', e);
-            }
-        }
-
-        function clearSharedRecipe() {
-            history.replaceState(null, '', window.location.pathname + window.location.search);
-            document.getElementById('shared-recipe-banner')?.classList.add('hidden');
-            document.getElementById('results-section')?.classList.add('hidden');
-            state.generatedRecipes = [];
-        }
-
-        function switchTab(tabName) {
-            const genView = document.getElementById('view-generator');
-            const savedView = document.getElementById('view-saved');
-            const btnGen = document.getElementById('tab-btn-generator');
-            const btnSaved = document.getElementById('tab-btn-saved');
-
-            if (tabName === 'saved') {
-                genView?.classList.add('hidden');
-                savedView?.classList.remove('hidden');
-                btnSaved?.classList.add('bg-white', 'dark:bg-slate-700', 'text-brand-700', 'dark:text-white', 'shadow-sm');
-                btnSaved?.classList.remove('text-slate-600', 'dark:text-slate-300');
-                btnGen?.classList.remove('bg-white', 'dark:bg-slate-700', 'text-brand-700', 'dark:text-white', 'shadow-sm');
-                btnGen?.classList.add('text-slate-600', 'dark:text-slate-300');
-                renderSavedRecipes();
-            } else {
-                savedView?.classList.add('hidden');
-                genView?.classList.remove('hidden');
-                btnGen?.classList.add('bg-white', 'dark:bg-slate-700', 'text-brand-700', 'dark:text-white', 'shadow-sm');
-                btnGen?.classList.remove('text-slate-600', 'dark:text-slate-300');
-                btnSaved?.classList.remove('bg-white', 'dark:bg-slate-700', 'text-brand-700', 'dark:text-white', 'shadow-sm');
-                btnSaved?.classList.add('text-slate-600', 'dark:text-slate-300');
-            }
-        }
-
-        /**
-         * ============================================================================
-         * MODE CUISINE GUIDÉE TM7 (CADRAN VIRTUEL, MINUTEUR & WAKE LOCK)
-         * ============================================================================
-         */
-        async function requestScreenWakeLock() {
-            try {
-                if ('wakeLock' in navigator && !state.wakeLockSentinel) {
-                    state.wakeLockSentinel = await navigator.wakeLock.request('screen');
-                    document.getElementById('wakelock-badge')?.classList.remove('hidden');
-                }
-            } catch (e) {}
-        }
-
-        async function releaseScreenWakeLock() {
-            try {
-                if (state.wakeLockSentinel) {
-                    await state.wakeLockSentinel.release();
-                    state.wakeLockSentinel = null;
-                }
-            } catch (e) {}
-            document.getElementById('wakelock-badge')?.classList.add('hidden');
-        }
-
-        function openGuidedCooking(recipeId) {
-            const recipe = findRecipeById(recipeId);
-            if (!recipe) return;
-
-            state.activeGuidedRecipe = recipe;
-            state.guidedStepIndex = 0;
-
-            document.getElementById('guided-title').textContent = recipe.title;
-
-            const ingListEl = document.getElementById('guided-ingredients-list');
-            ingListEl.innerHTML = recipe.ingredients.map((ing, i) => `
-                <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 cursor-pointer text-xs sm:text-sm">
-                    <input type="checkbox" class="w-4 h-4 rounded text-brand-600 focus:ring-brand-500">
-                    <span><strong class="text-slate-900 dark:text-white">${escapeHtml(ing.quantity)}</strong> ${escapeHtml(ing.name)}</span>
-                </label>
-            `).join('');
-
-            renderGuidedStep();
-            openModal('modal-guided-cooking');
-            requestScreenWakeLock();
-        }
-
-        function renderGuidedStep() {
-            const recipe = state.activeGuidedRecipe;
-            if (!recipe || !recipe.steps.length) return;
-
-            const total = recipe.steps.length;
-            const idx = Math.max(0, Math.min(state.guidedStepIndex, total - 1));
-            state.guidedStepIndex = idx;
-            const step = recipe.steps[idx];
-
-            document.getElementById('guided-step-counter').textContent = `Étape ${idx + 1} / ${total}`;
-            document.getElementById('guided-progress-bar').style.width = `${Math.round(((idx + 1) / total) * 100)}%`;
-
-            const accBadge = document.getElementById('guided-accessory-badge');
-            if (step.accessory && step.accessory.trim()) {
-                accBadge.textContent = `🧰 ${step.accessory}`;
-                accBadge.classList.remove('hidden');
-            } else {
-                accBadge.classList.add('hidden');
-            }
-
-            document.getElementById('dial-time').textContent = step.tmTime || '-';
-            document.getElementById('dial-temp').textContent = step.tmTemp || '-';
-            const speedText = step.tmSpeed && step.tmSpeed !== '-'
-                ? `${step.tmReverse ? '🔄 ' : ''}${step.tmSpeed}`
-                : '-';
-            document.getElementById('dial-speed').textContent = speedText;
-            document.getElementById('guided-step-instruction').textContent = step.instruction;
-
-            document.getElementById('guided-prev-btn').disabled = idx === 0;
-            const nextBtn = document.getElementById('guided-next-btn');
-            nextBtn.textContent = idx === total - 1 ? 'Terminer la recette ✓' : 'Étape suivante →';
-
-            // Initialisation du minuteur d'étape
-            stopStepTimer();
-            const parsedSec = parseTmTimeToSeconds(step.tmTime);
-            state.timerTotalSeconds = parsedSec;
-            state.timerSecondsRemaining = parsedSec;
-            updateTimerDisplay();
-        }
-
-        function changeGuidedStep(delta) {
-            const recipe = state.activeGuidedRecipe;
-            if (!recipe) return;
-
-            const nextIdx = state.guidedStepIndex + delta;
-            if (nextIdx >= recipe.steps.length) {
-                closeModal('modal-guided-cooking');
-                showToast('Bon appétit ! Recette terminée.', 'success');
-                return;
-            }
-            if (nextIdx >= 0) {
-                state.guidedStepIndex = nextIdx;
-                renderGuidedStep();
-            }
-        }
-
-        function parseTmTimeToSeconds(timeStr) {
-            if (!timeStr || timeStr === '-') return 0;
-            let total = 0;
-            const minMatch = timeStr.match(/(\d+)\s*min/i);
-            const secMatch = timeStr.match(/(\d+)\s*s/i);
-            if (minMatch) total += parseInt(minMatch[1], 10) * 60;
-            if (secMatch) total += parseInt(secMatch[1], 10);
-            return total;
-        }
-
-        function updateTimerDisplay() {
-            const display = document.getElementById('timer-display');
-            const toggleBtn = document.getElementById('timer-toggle-btn');
-            if (!display || !toggleBtn) return;
-
-            const mins = Math.floor(state.timerSecondsRemaining / 60);
-            const secs = state.timerSecondsRemaining % 60;
-            display.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-            toggleBtn.textContent = state.timerRunning ? 'Pause' : 'Démarrer';
-            toggleBtn.disabled = state.timerTotalSeconds === 0;
-        }
-
-        function toggleStepTimer() {
-            if (state.timerTotalSeconds === 0) return;
-            if (state.timerRunning) {
-                stopStepTimer();
-            } else {
-                state.timerRunning = true;
-                updateTimerDisplay();
-                state.timerInterval = setInterval(() => {
-                    if (state.timerSecondsRemaining > 0) {
-                        state.timerSecondsRemaining--;
-                        updateTimerDisplay();
-                    } else {
-                        stopStepTimer();
-                        showToast('⏰ Minuteur TM7 terminé !', 'success');
-                    }
-                }, 1000);
-            }
-        }
-
-        function stopStepTimer() {
-            state.timerRunning = false;
-            if (state.timerInterval) {
-                clearInterval(state.timerInterval);
-                state.timerInterval = null;
-            }
-            updateTimerDisplay();
-        }
-
-        function resetStepTimer() {
-            stopStepTimer();
-            state.timerSecondsRemaining = state.timerTotalSeconds;
-            updateTimerDisplay();
-        }
-
-        function openModal(modalId) {
-            document.getElementById(modalId)?.classList.remove('hidden');
-        }
-
-        function closeModal(modalId) {
-            document.getElementById(modalId)?.classList.add('hidden');
-            if (modalId === 'modal-guided-cooking') {
-                stopStepTimer();
-                releaseScreenWakeLock();
-            }
-        }
-
-        function copyToClipboard(text, successMsg = 'Copié !') {
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(text)
-                    .then(() => showToast(successMsg, 'success'))
-                    .catch(() => fallbackCopyText(text, successMsg));
-            } else {
-                fallbackCopyText(text, successMsg);
-            }
-        }
-
-        function fallbackCopyText(text, successMsg) {
-            const ta = document.createElement('textarea');
-            ta.value = text;
-            ta.style.position = 'fixed';
-            ta.style.opacity = '0';
-            document.body.appendChild(ta);
-            ta.select();
-            try {
-                document.execCommand('copy');
-                showToast(successMsg, 'success');
-            } catch (e) {
-                showToast('Impossible de copier automatiquement.', 'error');
-            }
-            document.body.removeChild(ta);
-        }
-
-        function showToast(message, type = 'info') {
-            const container = document.getElementById('toast-container');
-            if (!container) return;
-
-            const colors = {
-                success: 'bg-emerald-600 text-white',
-                warning: 'bg-amber-600 text-white',
-                error: 'bg-rose-600 text-white',
-                info: 'bg-slate-800 dark:bg-slate-700 text-white'
-            };
-
-            const toast = document.createElement('div');
-            toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium transition-all duration-300 ${colors[type] || colors.info}`;
-            toast.textContent = message;
-            container.appendChild(toast);
-
-            setTimeout(() => {
-                toast.style.opacity = '0';
-                toast.style.transform = 'translateY(6px)';
-                setTimeout(() => toast.remove(), 300);
-            }, 3500);
-        }
-
-        function escapeHtml(str) {
-            if (str === null || str === undefined) return '';
-            return String(str)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#039;');
-        }
-
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') {
-                ['modal-guided-cooking', 'modal-bridge-info', 'modal-login', 'modal-cookidoo-search', 'modal-cookidoo-create', 'modal-pwa-guide'].forEach(closeModal);
-            }
-        });
-
-        // Anti-zoom iOS Safari/PWA : user-scalable est parfois ignoré.
-        ['gesturestart', 'gesturechange', 'gestureend'].forEach((evt) => {
-            document.addEventListener(evt, (e) => e.preventDefault(), { passive: false });
-        });
-        window.addEventListener('DOMContentLoaded', initApp);
-    </script>
+    ${server ? '' : '<p class="hint center">Création et recherche Cookidoo réservées au mot de passe du serveur.</p>'}
+    <div class="spacer"></div>`;
+  showScreen('s-detail');
+}
+function backFromDetail() { showScreen(state.detailFrom); }
+function toggleSave(id) {
+  const r = findRecipe(id);
+  if (!r) return;
+  const idx = state.savedRecipes.findIndex((s) => s.title === r.title);
+  if (idx >= 0) { state.savedRecipes.splice(idx, 1); toast('Recette retirée des enregistrées.', 'warn'); }
+  else { state.savedRecipes.unshift({ ...r }); toast('Recette enregistrée !'); }
+  persistSaved(); renderSaved(); renderResults();
+  openDetail(id, state.detailFrom);
+}
+function shareRecipe(id) {
+  const r = findRecipe(id);
+  if (!r) return;
+  try {
+    const { image, ...shared } = r; // image exclue : URL de partage trop longue
+    const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(shared))));
+    const url = `${window.location.origin}${window.location.pathname}#recipe=${encoded}`;
+    if (navigator.share) { navigator.share({ title: r.title, url }).catch(() => {}); return; }
+    navigator.clipboard.writeText(url).then(() => toast('Lien de partage copié !'));
+  } catch (e) { toast('Partage impossible.', 'error'); }
+}
+function checkShared() {
+  const hash = window.location.hash || '';
+  if (!hash.startsWith('#recipe=')) return false;
+  try {
+    const r = JSON.parse(decodeURIComponent(escape(atob(hash.slice(8)))));
+    if (r && r.title && Array.isArray(r.steps)) {
+      r.id = r.id || 'shared_' + Date.now();
+      state.generatedRecipes = [r];
+      return r;
+    }
+  } catch (e) {}
+  return false;
+}
+
+/* ---------- Image de recette IA (à la demande uniquement) ---------- */
+function compressImage(dataUrl) {
+  // Réduit avant localStorage : max 768 px, JPEG qualité 0.72.
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const scale = Math.min(1, 768 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * scale);
+        c.height = Math.round(img.height * scale);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL('image/jpeg', 0.72));
+      } catch (e) { resolve(dataUrl); }
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+async function illustrate(id) {
+  const r = findRecipe(id);
+  if (!r) return;
+  const btn = $('illustrateBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '🎨 Génération de l\'image…'; }
+  try {
+    const data = await apiFetch('api/recipe-image', {
+      method: 'POST',
+      body: JSON.stringify({
+        title: r.title,
+        ingredients: r.ingredients.map((i) => i.name),
+        description: r.description || '',
+      }),
+    });
+    r.image = await compressImage(data.image);
+    // Conservée avec la recette si elle est enregistrée (image compressée).
+    const saved = state.savedRecipes.find((x) => x.title === r.title);
+    if (saved) { saved.image = r.image; persistSaved(); }
+    renderResults(); renderSaved();
+    openDetail(id, state.detailFrom);
+    toast('Image générée. Enregistre la recette pour la conserver.');
+  } catch (e) {
+    toast(e.message, 'error');
+    if (btn) { btn.disabled = false; btn.textContent = '🎨 Illustrer (image IA, à la demande)'; }
+  }
+}
+
+/* ---------- Cookidoo ---------- */
+async function searchCookidoo(id) {
+  if (!requireServer()) return;
+  const r = findRecipe(id);
+  if (!r) return;
+  $('searchResults').textContent = 'Recherche sur Cookidoo…';
+  openModal('modal-search');
+  try {
+    const data = await apiFetch('api/cookidoo/search', {
+      method: 'POST',
+      body: JSON.stringify({ query: r.cookidooSearchQuery || r.title,
+        ingredients: state.inventory.map((i) => i.name), max_results: 10 }),
+    });
+    $('searchResults').textContent = data.result || 'Aucun résultat Cookidoo.';
+  } catch (e) { $('searchResults').textContent = e.message; }
+}
+function openCreate(id) {
+  if (!requireServer()) return;
+  const r = findRecipe(id);
+  if (!r) return;
+  if (!r.canonical) { toast('Cette recette ne contient pas les données Cookidoo. Régénère-la.', 'warn'); return; }
+  state.pendingCreate = r;
+  $('createRecap').innerHTML = `
+    <div class="card"><b>${esc(r.title)}</b>
+    <span>⏱️ ${esc(r.totalTime)} · 🍽️ ${esc(r.servings)} · ${r.ingredients.length} ingrédients · ${r.steps.length} étapes ${esc(r.device || state.device || 'TM7')}</span>
+    <span style="display:block;margin-top:10px">${r.ingredients.map((i) => '• ' + esc(i.quantity) + ' ' + esc(i.name)).join('<br>')}</span></div>`;
+  openModal('modal-create');
+}
+async function confirmCreate() {
+  const r = state.pendingCreate;
+  if (!r || !r.canonical) return;
+  const btn = $('createConfirmBtn');
+  btn.disabled = true; btn.textContent = 'Création en cours…';
+  try {
+    const data = await apiFetch('api/cookidoo/create', {
+      method: 'POST',
+      body: JSON.stringify({ recipe: r.canonical, confirm: true, device: r.device || state.device || 'TM7' }),
+    });
+    closeModal('modal-create');
+    toast('Recette créée dans Cookidoo !');
+    if (data.result) console.info('Cookidoo:', data.result);
+  } catch (e) { toast(e.message, 'error'); }
+  finally { btn.disabled = false; btn.textContent = 'Créer dans Cookidoo'; }
+}
+
+/* ---------- Cuisine guidée ---------- */
+async function openGuided(id) {
+  const r = findRecipe(id);
+  if (!r) return;
+  state.guided = r; state.guidedIdx = 0;
+  $('guidedTitle').textContent = r.title;
+  $('guidedIngredients').innerHTML = r.ingredients.map((i) =>
+    `<label class="ingrow" style="cursor:pointer"><input type="checkbox" style="width:22px;height:22px"><span><b>${esc(i.quantity)}</b> ${esc(i.name)}</span></label>`).join('');
+  renderGuided();
+  openModal('modal-guided');
+  try {
+    if ('wakeLock' in navigator) {
+      state.wakeLock = await navigator.wakeLock.request('screen');
+      $('wakelockBadge').classList.remove('hidden');
+    }
+  } catch (e) {}
+}
+function renderGuided() {
+  const r = state.guided;
+  if (!r || !r.steps.length) return;
+  state.guidedIdx = Math.max(0, Math.min(state.guidedIdx, r.steps.length - 1));
+  const st = r.steps[state.guidedIdx];
+  $('guidedCounter').textContent = `Étape ${state.guidedIdx + 1} / ${r.steps.length}`;
+  $('guidedProgress').style.width = Math.round(((state.guidedIdx + 1) / r.steps.length) * 100) + '%';
+  $('dialTime').textContent = st.tmTime || '-';
+  $('dialTemp').textContent = st.tmTemp || '-';
+  $('dialSpeed').textContent = st.tmSpeed && st.tmSpeed !== '-' ? (st.tmReverse ? '🔄 ' : '') + st.tmSpeed : '-';
+  const acc = $('guidedAccessory');
+  acc.textContent = st.accessory ? '🧰 ' + st.accessory : '';
+  acc.classList.toggle('hidden', !st.accessory);
+  $('guidedInstruction').textContent = st.instruction;
+  $('guidedPrev').disabled = state.guidedIdx === 0;
+  $('guidedNext').textContent = state.guidedIdx === r.steps.length - 1 ? 'Terminer ✓' : 'Étape suivante →';
+  stopTimer();
+  state.timerTotal = parseTime(st.tmTime);
+  state.timerLeft = state.timerTotal;
+  updateTimer();
+}
+function guidedStep(d) {
+  const next = state.guidedIdx + d;
+  if (next >= state.guided.steps.length) { closeGuided(); toast('Bon appétit ! Recette terminée.'); return; }
+  if (next >= 0) { state.guidedIdx = next; renderGuided(); }
+}
+function closeGuided() {
+  stopTimer();
+  closeModal('modal-guided');
+  if (state.wakeLock) { state.wakeLock.release().catch(() => {}); state.wakeLock = null; }
+  $('wakelockBadge').classList.add('hidden');
+}
+function parseTime(s) {
+  if (!s || s === '-') return 0;
+  let total = 0;
+  const m = s.match(/(\d+)\s*min/i), sec = s.match(/(\d+)\s*s/i);
+  if (m) total += parseInt(m[1], 10) * 60;
+  if (sec) total += parseInt(sec[1], 10);
+  return total;
+}
+function updateTimer() {
+  const mm = String(Math.floor(state.timerLeft / 60)).padStart(2, '0');
+  const ss = String(state.timerLeft % 60).padStart(2, '0');
+  $('timerDisplay').textContent = `${mm}:${ss}`;
+  $('timerBtn').textContent = state.timerRunning ? 'Pause' : 'Démarrer';
+  $('timerBtn').disabled = state.timerTotal === 0;
+}
+function toggleTimer() {
+  if (state.timerTotal === 0) return;
+  if (state.timerRunning) { stopTimer(); updateTimer(); return; }
+  state.timerRunning = true;
+  state.timerInt = setInterval(() => {
+    if (state.timerLeft > 0) { state.timerLeft--; updateTimer(); }
+    else { stopTimer(); updateTimer(); toast('⏰ Minuteur terminé !'); if (navigator.vibrate) navigator.vibrate(300); }
+  }, 1000);
+  updateTimer();
+}
+function stopTimer() {
+  state.timerRunning = false;
+  if (state.timerInt) { clearInterval(state.timerInt); state.timerInt = null; }
+}
+function resetTimer() { stopTimer(); state.timerLeft = state.timerTotal; updateTimer(); }
+
+/* ---------- Données : export / import ---------- */
+function exportData() {
+  const data = { app: 'thermo-frigo', version: 2, device: state.device,
+    inventory: state.inventory, savedRecipes: state.savedRecipes, settings: state.settings };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'cookly-donnees.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast('Données exportées (sans la clé Gemini).');
+}
+function importData(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  file.text().then((text) => {
+    const data = JSON.parse(text);
+    if (Array.isArray(data.inventory)) { state.inventory = data.inventory; persistInventory(); }
+    if (Array.isArray(data.savedRecipes)) { state.savedRecipes = data.savedRecipes; persistSaved(); }
+    if (data.settings) { state.settings = { ...state.settings, ...data.settings }; store.set(KEYS.SETTINGS, state.settings); }
+    if (['TM7', 'TM6', 'TM31'].includes(data.device)) setDevice(data.device);
+    syncSettingsUI(); renderFridge(); renderSaved(); renderIngChips();
+    toast('Données importées !');
+  }).catch(() => toast('Fichier illisible.', 'error'));
+  input.value = '';
+}
+function syncSettingsUI() {
+  $('defaultPortionsVal').textContent = state.settings.defaultPortions;
+  $('portionsVal').textContent = state.portions;
+  $('allergyInput').value = state.settings.allergies || '';
+  state.diets = new Set(state.settings.diets || []);
+  renderChips('dietChips', DIETS, state.diets);
+  renderChips('dietChipsSet', DIETS, state.diets);
+}
+
+/* ---------- Init / migration ---------- */
+async function init() {
+  try { localStorage.removeItem('thermofrigo_tm7_apikey_v1'); } catch (e) {} // purge ancienne clé
+  const savedTheme = store.raw(KEYS.THEME);
+  applyTheme(savedTheme ? savedTheme === 'dark' : true); // sombre par défaut (maquette)
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+    if (!store.raw(KEYS.THEME)) applyTheme(e.matches);
+  });
+
+  // Migration : mêmes clés qu'avant, rien n'est perdu.
+  state.inventory = store.get(KEYS.INVENTORY, []) || [];
+  state.savedRecipes = store.get(KEYS.SAVED, []) || [];
+  state.settings = { ...state.settings, ...(store.get(KEYS.SETTINGS, {}) || {}) };
+  state.portions = state.settings.defaultPortions || 2;
+  state.onboarded = store.raw(KEYS.ONBOARDED) === '1';
+  const savedDevice = store.raw(KEYS.DEVICE);
+  state.device = ['TM7', 'TM6', 'TM31'].includes(savedDevice) ? savedDevice : null;
+  $('cravingInput').value = store.raw(KEYS.CRAVING);
+  state.inventory.filter((i) => i.priority).forEach((i) => state.selected.add(i.name));
+
+  renderModels();
+  renderChips('moodChips', MOODS, state.moods);
+  syncSettingsUI();
+  persistSaved();
+  renderIngChips();
+
+  let authenticated = false;
+  try {
+    const data = await fetch(API_BASE + '/api/session').then((r) => r.json());
+    authenticated = !!data.authenticated;
+  } catch (e) {}
+  setAuthMode(authenticated ? 'server' : ownKey() ? 'own-key' : null);
+
+  const shared = checkShared();
+  const existingUser = state.onboarded || authenticated || !!ownKey()
+    || state.inventory.length > 0 || state.savedRecipes.length > 0;
+  if (shared) {
+    if (!state.device) setDevice(shared.device || 'TM7');
+    state.onboarded = true;
+    enterApp();
+    openDetail(shared.id, 's-w1');
+    toast('Recette partagée ouverte.');
+    return;
+  }
+  if (!existingUser) { showScreen('s-on1'); return; }
+  // Utilisateur existant : pas d'onboarding forcé, modèle demandé une fois.
+  state.onboarded = true;
+  try { localStorage.setItem(KEYS.ONBOARDED, '1'); } catch (e) {}
+  if (!state.device) {
+    $('modelDots').style.display = 'none';
+    $('modelContinueBtn').textContent = "C'est mon Thermomix";
+    showScreen('s-on-model');
+    return;
+  }
+  if (!state.authMode) { openLogin(false); return; }
+  enterApp();
+}
+/* Swipe onboarding */
+let touchX = null;
+document.addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
+document.addEventListener('touchend', (e) => {
+  if (touchX === null) return;
+  const dx = e.changedTouches[0].clientX - touchX;
+  touchX = null;
+  if (Math.abs(dx) < 60) return;
+  const order = ['s-on1', 's-on2', 's-on-model', 's-login'];
+  const current = order.find((id) => $(id).classList.contains('on'));
+  if (!current || state.onboarded) return;
+  const idx = order.indexOf(current) + (dx < 0 ? 1 : -1);
+  if (idx >= 0 && idx < order.length) showScreen(order[idx]);
+}, { passive: true });
+['gesturestart', 'gesturechange', 'gestureend'].forEach((evt) =>
+  document.addEventListener(evt, (e) => e.preventDefault(), { passive: false }));
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { closeGuided(); closeModal('modal-search'); closeModal('modal-create'); }
+});
+window.addEventListener('DOMContentLoaded', init);
+</script>
 </body>
 </html>

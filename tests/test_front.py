@@ -29,12 +29,32 @@ def test_no_manual_cookidoo_export_left():
     assert "créer dans cookidoo" in html
 
 
-def test_login_modal_two_modes():
+def test_login_two_modes():
     html = INDEX.read_text(encoding="utf-8")
-    assert 'id="login-password-input"' in html
-    assert 'id="login-gemini-key-input"' in html
+    assert 'id="loginSecret"' in html
+    assert 'id="mode-server"' in html and 'id="mode-key"' in html
     assert "X-Gemini-Api-Key" in html
     assert "thermofrigo_tm7_apikey_v1" in html  # purge de l'ancienne clé
+
+
+def test_mobile_refonte_wiring():
+    html = INDEX.read_text(encoding="utf-8")
+    # Onboarding 4 écrans + choix du modèle, barre haute/basse, wizard.
+    for screen in ("s-on1", "s-on2", "s-on-model", "s-login", "s-w1", "s-w2",
+                   "s-w3", "s-fridge", "s-recipes", "s-settings"):
+        assert f'id="{screen}"' in html, screen
+    for device in ("TM7", "TM6", "TM31"):
+        assert device in html
+    assert 'id="topbar"' in html and 'id="bottomnav"' in html
+    assert "Ton frigo décide" in html
+    # Ajout à la volée en premier dans Créer, réglages accessibles.
+    assert 'id="quickInput"' in html
+    assert "device: state.device" in html
+    # Migration : clés historiques conservées.
+    for key in ("thermofrigo_tm7_inventory_v1", "thermofrigo_tm7_saved_v1",
+                "thermofrigo_tm7_theme_v1", "thermofrigo_tm7_gemini_key_v1",
+                "thermofrigo_tm7_craving_v1"):
+        assert key in html, key
 
 
 def test_pwa_status_bar_and_no_zoom():
@@ -44,7 +64,28 @@ def test_pwa_status_bar_and_no_zoom():
     assert "viewport-fit=cover" in html
     assert "black-translucent" in html
     assert "safe-area-inset-top" in html
+    assert "safe-area-inset-bottom" in html
     assert "gesturestart" in html
     assert "font-size: 16px" in html  # pas de zoom auto iOS sur les champs
     # theme-color suit le fond réel clair/sombre, pas de bandeau blanc.
-    assert "#f8fafc" in html and "#020617" in html
+    assert "#0b1220" in html and "#f6f8f7" in html
+
+
+def test_iphone_calage_icone_image():
+    html = INDEX.read_text(encoding="utf-8")
+    # Nav basse collée au bas : shell fixe, pas de 100dvh.
+    assert "position:fixed;inset:0" in html
+    assert "height:100dvh" not in html
+    assert "env(safe-area-inset-bottom)" in html
+    # Cartes non compressibles (chevauchement À propos) + fondu de scroll.
+    assert ".screen>*,.modal>*{flex:none}" in html
+    assert "#screens::after" in html
+    # Vrais logos Cookly statiques, plus d'icône canvas.
+    assert "fillText" not in html and "iconDataUrl" not in html
+    assert "assets/logo-picto.png" in html
+    assert "icon-apple-180.png" in html and "icon-android.png" in html
+    assert "logo-dark.png" in html and "logo-light.png" in html
+    assert "maskable" in html
+    # Image IA à la demande seulement.
+    assert "api/recipe-image" in html and "Illustrer" in html
+    assert "compressImage" in html

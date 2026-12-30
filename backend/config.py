@@ -38,6 +38,9 @@ class Settings:
     cookidoo_email: str = ""
     cookidoo_password: str = ""
     session_max_age: int = 30 * 24 * 3600
+    # Repli si le modèle principal est saturé (503/429) ; image à la demande.
+    gemini_fallback_model: str = "gemini-flash-lite-latest"
+    gemini_image_model: str = "gemini-2.5-flash-image"
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -45,7 +48,13 @@ class Settings:
             app_password=_secret("app_password", "APP_PASSWORD"),
             session_secret=_secret("session_secret", "SESSION_SECRET"),
             gemini_api_key=_secret("gemini_api_key", "GEMINI_API_KEY"),
-            gemini_model=os.environ.get("GEMINI_MODEL", "gemini-flash-lite-latest").strip(),
+            gemini_model=os.environ.get("GEMINI_MODEL", "gemini-flash-latest").strip(),
+            gemini_fallback_model=os.environ.get(
+                "GEMINI_FALLBACK_MODEL", "gemini-flash-lite-latest"
+            ).strip(),
+            gemini_image_model=os.environ.get(
+                "GEMINI_IMAGE_MODEL", "gemini-2.5-flash-image"
+            ).strip(),
             mcp_url=os.environ.get("COOKIDOO_MCP_URL", "http://cookidoo-mcp:8000/mcp").strip(),
             mcp_token=_secret("mcp_token", "COOKIDOO_MCP_TOKEN"),
             cookie_secure=os.environ.get("COOKIE_SECURE", "true").strip().lower() != "false",
