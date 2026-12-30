@@ -31,4 +31,4 @@ jobs:
           push: true
           tags: |
             ghcr.io/quentin-desbin/recooka:latest
-#            ghcr.io/quentin-desbin/recooka:sha-${{ github.sha }}
+#            ghcr.io/quentin-desbin/recooka:sha-${{ github.sha }} - disabled because not needed
