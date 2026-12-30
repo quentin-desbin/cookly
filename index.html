@@ -28,8 +28,8 @@ input,textarea,select{font-size: 16px;font-family:inherit}
 #topbar.on{display:flex}
 .brand{display:flex;align-items:center;gap:10px;background:none;border:0;color:var(--text);padding:2px;border-radius:14px;text-align:left;min-height:48px}
 .brand:active{transform:scale(.97)}
-.logo{width:44px;height:44px;border-radius:14px;background:#fff;display:grid;place-items:center;box-shadow:0 8px 18px rgba(34,197,94,.35);flex:none;overflow:hidden}
-.logo img{width:40px;height:40px;object-fit:contain}
+.logo{width:44px;height:44px;border-radius:14px;background:#16a34a;display:grid;place-items:center;box-shadow:0 8px 18px rgba(34,197,94,.35);flex:none;overflow:hidden}
+.logo img{width:44px;height:44px;object-fit:cover}
 .brand b{font-size:17px;letter-spacing:-.3px;line-height:1.05;display:block}
 .brand small{color:var(--faint);font-size:11px;font-weight:600}
 .iconbtn{margin-left:auto;width:46px;height:46px;border-radius:16px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:21px;flex:none}
@@ -48,8 +48,8 @@ input,textarea,select{font-size: 16px;font-family:inherit}
 .screen.padtop{padding-top:calc(28px + env(safe-area-inset-top))}
 @keyframes in{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
 .biglogo{width:88px;height:88px;border-radius:27px;background:linear-gradient(135deg,#22c55e,#0ea5e9);display:grid;place-items:center;font-size:44px;margin:34px auto 22px;box-shadow:0 16px 34px rgba(34,197,94,.35)}
-.biglogo.picto{background:#fff;overflow:hidden}
-.biglogo.picto img{width:80px;height:80px;object-fit:contain}
+.biglogo.picto{background:#16a34a;overflow:hidden}
+.biglogo.picto img{width:88px;height:88px;object-fit:cover}
 .fulllogo{display:block;width:min(300px,86%);margin:30px auto 8px}
 .fulllogo.about{margin:18px auto 4px;width:min(260px,80%)}
 h1{font-size:31px;line-height:1.12;margin:0 0 12px;letter-spacing:-.5px}
@@ -154,7 +154,7 @@ pre.result{white-space:pre-wrap;word-break:break-word;background:var(--card);bor
 <body>
 <header id="topbar">
   <button class="brand" onclick="goTab('create')" aria-label="Accueil">
-    <span class="logo"><img id="brandLogo" src="assets/logo-picto.png" alt="Cookly"></span>
+    <span class="logo"><img id="brandLogo" src="assets/icon-apple.png" alt="Cookly"></span>
     <span><b>Cookly</b><small><span class="tmLabel">TM7</span> · <span id="modeLabel">…</span></small></span>
   </button>
   <button class="iconbtn" onclick="showScreen('s-settings')" aria-label="Réglages">⚙️</button>
@@ -414,7 +414,7 @@ function initPwa(dark) {
     // Vrais logos Cookly servis par le backend, relatifs au sous-chemin.
     $('apple-touch-icon-link').href = assetUrl('icon-apple-180.png');
     $('favicon-link').href = assetUrl('favicon.png');
-    $('brandLogo').src = assetUrl('logo-picto.png');
+    $('brandLogo').src = assetUrl('icon-apple.png');
     const full = assetUrl(dark ? 'logo-dark.png' : 'logo-light.png');
     $('fullLogoOnboarding').src = full;
     $('fullLogoAbout').src = full;

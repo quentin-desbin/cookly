@@ -82,7 +82,7 @@ def test_iphone_calage_icone_image():
     assert "#screens::after" in html
     # Vrais logos Cookly statiques, plus d'icône canvas.
     assert "fillText" not in html and "iconDataUrl" not in html
-    assert "assets/logo-picto.png" in html
+    assert "assets/icon-apple.png" in html
     assert "icon-apple-180.png" in html and "icon-android.png" in html
     assert "logo-dark.png" in html and "logo-light.png" in html
     assert "maskable" in html
