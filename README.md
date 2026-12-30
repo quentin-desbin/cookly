@@ -1,4 +1,4 @@
-# Thermo-frigo 🥦
+# Cookly 🥦
 
 **Assistant recettes anti-gaspi pour Thermomix® TM7, TM6 et TM31, avec intégration Cookidoo directe.**
 

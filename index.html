@@ -7,11 +7,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Thermo-frigo">
+<meta name="apple-mobile-web-app-title" content="Cookly">
 <link id="pwa-manifest-link" rel="manifest" href="">
 <link id="apple-touch-icon-link" rel="apple-touch-icon" sizes="180x180" href="">
 <link id="favicon-link" rel="icon" type="image/png" href="">
-<title>Thermo-frigo — Ton frigo décide, ton Thermomix cuisine</title>
+<title>Cookly — Ton frigo décide, ton Thermomix cuisine</title>
 <style>
 :root{--bg:#0b1220;--card:#111c30;--card2:#0f172a;--border:#1e293b;--text:#f1f5f9;--muted:#94a3b8;--faint:#64748b;--accent:#22c55e;--accent-text:#052e16;--amber:#f59e0b;--danger:#fb7185}
 html.light{--bg:#f6f8f7;--card:#ffffff;--card2:#eef4f1;--border:#dbe7df;--text:#0f1f16;--muted:#52665a;--faint:#7c8f84}
@@ -150,7 +150,7 @@ pre.result{white-space:pre-wrap;word-break:break-word;background:var(--card);bor
 <header id="topbar">
   <button class="brand" onclick="goTab('create')" aria-label="Accueil">
     <span class="logo">🥦</span>
-    <span><b>Thermo-frigo</b><small><span class="tmLabel">TM7</span> · <span id="modeLabel">…</span></small></span>
+    <span><b>Cookly</b><small><span class="tmLabel">TM7</span> · <span id="modeLabel">…</span></small></span>
   </button>
   <button class="iconbtn" onclick="showScreen('s-settings')" aria-label="Réglages">⚙️</button>
 </header>
@@ -160,7 +160,7 @@ pre.result{white-space:pre-wrap;word-break:break-word;background:var(--card);bor
 <section class="screen padtop" id="s-on1">
   <div class="biglogo">🥦</div>
   <h1 class="center">Ton frigo décide,<br>ton Thermomix cuisine.</h1>
-  <p class="sub center">Thermo-frigo transforme ce que tu as déjà en recettes adaptées à ton modèle, en donnant la priorité à ce qui doit être mangé vite.</p>
+  <p class="sub center">Cookly transforme ce que tu as déjà en recettes adaptées à ton modèle, en donnant la priorité à ce qui doit être mangé vite.</p>
   <div class="dots"><span class="dot on"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
   <button class="btn primary" onclick="showScreen('s-on2')">Continuer</button>
 </section>
@@ -286,7 +286,7 @@ pre.result{white-space:pre-wrap;word-break:break-word;background:var(--card);bor
   <button class="btn danger" onclick="submitLogout()">Se déconnecter</button>
 </section>
 <section class="screen" id="s-about">
-  <div class="row"><button class="back" onclick="showScreen('s-settings')">‹</button><div><p class="kicker">À propos</p><h2 style="margin:2px 0 0">Thermo-frigo</h2></div></div>
+  <div class="row"><button class="back" onclick="showScreen('s-settings')">‹</button><div><p class="kicker">À propos</p><h2 style="margin:2px 0 0">Cookly</h2></div></div>
   <div class="card"><b>🥦 Le principe</b><span>Ton frigo décide, ton Thermomix cuisine : recettes générées par Gemini côté serveur, calibrées pour ton modèle (TM7, TM6 ou TM31), anti-gaspi d'abord.</span></div>
   <div class="card"><b>⚖️ Création directe Cookidoo</b><span>« Créer dans Cookidoo » envoie la recette dans « Mes créations », ingrédients liés aux étapes pour que la balance se déclenche en cuisine guidée. Réservé au mode mot de passe du serveur. Cookidoo impose une limite quotidienne de création : si elle est atteinte, réessaie le lendemain.</span></div>
   <div class="card"><b>🔑 Deux modes de connexion</b><span>Mot de passe du serveur : génération sur la clé du serveur + Cookidoo. Clé Gemini personnelle : génération seulement, la clé reste dans ce téléphone, jamais stockée côté serveur.</span></div>
@@ -447,8 +447,8 @@ function initPwa(dark) {
     $('apple-touch-icon-link').href = icon180;
     $('favicon-link').href = icon192;
     const manifest = {
-      name: 'Thermo-frigo — Ton frigo décide, ton Thermomix cuisine',
-      short_name: 'Thermo-frigo',
+      name: 'Cookly — Ton frigo décide, ton Thermomix cuisine',
+      short_name: 'Cookly',
       description: 'Recettes Thermomix depuis ton frigo, création directe dans Cookidoo.',
       start_url: window.location.pathname || './',
       display: 'standalone',
@@ -1040,7 +1040,7 @@ function exportData() {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'thermo-frigo-donnees.json';
+  a.download = 'cookly-donnees.json';
   a.click();
   URL.revokeObjectURL(a.href);
   toast('Données exportées (sans la clé Gemini).');
