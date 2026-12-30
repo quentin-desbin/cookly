@@ -20,6 +20,10 @@ class FakeGemini:
         self.devices = getattr(self, "devices", []) + [device]
         return [self._recipe]
 
+    async def generate_image(self, title, ingredients, description="", **kwargs):
+        self.image_calls = getattr(self, "image_calls", []) + [(title, kwargs.get("api_key"))]
+        return "data:image/png;base64,iVBORw0KGgo="
+
 
 class FakeMcp:
     def __init__(self):
@@ -321,3 +325,116 @@ def test_create_mode_impossible_sur_modele_rejete(settings, recipe, recipe_dict)
         resp = client.post("/api/cookidoo/create", json={
             "recipe": recipe_dict, "confirm": True, "device": device})
         assert resp.status_code == 422, device
+
+
+def test_gemini_fallback_apres_503_persistant(recipe_dict):
+    models = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        models.append(request.url.path)
+        if "gemini-flash-latest" in request.url.path:
+            return httpx.Response(503, json={"error": {"message": "overloaded"}})
+        text = json.dumps({"recipes": [recipe_dict]})
+        return httpx.Response(
+            200, json={"candidates": [{"content": {"parts": [{"text": text}]}}]}
+        )
+
+    import asyncio
+
+    client = GeminiClient(
+        "cle-test", "gemini-flash-latest",
+        fallback_model="gemini-flash-lite-latest",
+        transport=httpx.MockTransport(handler), retry_delays=(0,),
+    )
+    recipes = asyncio.run(
+        client.generate_recipes([{"name": "Courgettes", "zone": "frigo"}], "")
+    )
+    assert recipes[0].title == VALID_RECIPE["title"]
+    assert any("gemini-flash-lite-latest" in m for m in models)
+
+
+def test_gemini_fallback_apres_429_et_echec_total(recipe_dict):
+    import asyncio
+
+    from backend.gemini import GeminiError
+
+    # 429 sur le principal -> secours OK.
+    def handler_ok(request):
+        if "gemini-flash-latest" in request.url.path:
+            return httpx.Response(429, json={"error": {"message": "quota"}})
+        text = json.dumps({"recipes": [recipe_dict]})
+        return httpx.Response(
+            200, json={"candidates": [{"content": {"parts": [{"text": text}]}}]}
+        )
+
+    client = GeminiClient(
+        "cle-test", "gemini-flash-latest",
+        fallback_model="gemini-flash-lite-latest",
+        transport=httpx.MockTransport(handler_ok), retry_delays=(),
+    )
+    assert asyncio.run(
+        client.generate_recipes([{"name": "Courgettes"}], "")
+    )[0].title == VALID_RECIPE["title"]
+
+    # Les deux saturés -> erreur claire mentionnant le secours.
+    def handler_ko(request):
+        return httpx.Response(503, json={"error": {"message": "overloaded"}})
+
+    client = GeminiClient(
+        "cle-test", "gemini-flash-latest",
+        fallback_model="gemini-flash-lite-latest",
+        transport=httpx.MockTransport(handler_ko), retry_delays=(),
+    )
+    try:
+        asyncio.run(client.generate_recipes([{"name": "Courgettes"}], ""))
+        raise AssertionError("aurait dû lever GeminiError")
+    except GeminiError as exc:
+        assert "secours" in str(exc)
+
+
+def test_recipe_image_auth_et_cle_perso(settings, recipe):
+    client, _ = make_client(settings, recipe)
+    body = {"title": "Gratin", "ingredients": ["courgettes", "parmesan"]}
+    assert client.post("/api/recipe-image", json=body).status_code == 401
+    resp = client.post(
+        "/api/recipe-image", json=body, headers={"X-Gemini-Api-Key": OWN_KEY}
+    )
+    assert resp.status_code == 200
+    assert resp.json()["image"].startswith("data:image/png;base64,")
+    assert client.fake_gemini.image_calls == [("Gratin", OWN_KEY)]
+    assert OWN_KEY not in resp.text
+    login(client)
+    resp = client.post("/api/recipe-image", json=body)
+    assert resp.status_code == 200
+    assert client.fake_gemini.image_calls[-1] == ("Gratin", None)
+
+
+def test_gemini_image_parse_et_indisponible():
+    import asyncio
+
+    from backend.gemini import GeminiError
+
+    def handler(request):
+        assert "gemini-2.5-flash-image" in request.url.path
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [
+            {"inlineData": {"mimeType": "image/png", "data": "QUJD"}}]}}]})
+
+    client = GeminiClient(
+        "cle-test", "gemini-flash-latest",
+        transport=httpx.MockTransport(handler), retry_delays=(),
+    )
+    assert asyncio.run(client.generate_image("Gratin", ["courgettes"])) == \
+        "data:image/png;base64,QUJD"
+
+    def handler_404(request):
+        return httpx.Response(404, json={"error": {"message": "not found"}})
+
+    client = GeminiClient(
+        "cle-test", "gemini-flash-latest",
+        transport=httpx.MockTransport(handler_404), retry_delays=(),
+    )
+    try:
+        asyncio.run(client.generate_image("Gratin", [], api_key=OWN_KEY))
+        raise AssertionError("aurait dû lever GeminiError")
+    except GeminiError as exc:
+        assert "indisponible" in str(exc) and OWN_KEY not in str(exc)

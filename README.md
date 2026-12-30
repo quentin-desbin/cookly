@@ -27,6 +27,16 @@ en wizard 3 étapes (ingrédients avec ajout à la volée en premier, envie,
 cadre). Thème sombre par défaut, thème clair dans les réglages, PWA plein
 écran sans zoom, barre de statut iOS assortie au thème.
 
+Modèles Gemini : principal `gemini-flash-latest` (`GEMINI_MODEL`), repli
+automatique sur `gemini-flash-lite-latest` (`GEMINI_FALLBACK_MODEL`) si le
+principal reste saturé (503 après réessais, ou 429). Bouton « 🎨 Illustrer »
+sur une recette : image IA générée uniquement à la demande
+(`GEMINI_IMAGE_MODEL`, défaut `gemini-2.5-flash-image`), coût d'une
+génération d'image sur la clé utilisée, image compressée conservée avec la
+recette enregistrée. Icône PWA dessinée en vectoriel : après mise à jour,
+supprimer puis réinstaller la PWA sur l'écran d'accueil iPhone pour que
+iOS reprenne la nouvelle icône.
+
 Les données locales historiques (inventaire, recettes, thème, clé Gemini
 personnelle, envie) sont conservées telles quelles : mêmes clés
 `localStorage`, aucune migration destructive. Un utilisateur déjà connecté

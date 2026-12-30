@@ -56,6 +56,12 @@ class GenerateRequest(BaseModel):
     device: ThermomixModel = "TM7"
 
 
+class RecipeImageRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    ingredients: list[str] = Field(default_factory=list, max_length=30)
+    description: str = Field(default="", max_length=500)
+
+
 class SearchRequest(BaseModel):
     query: str = Field(default="", max_length=200)
     ingredients: list[str] = Field(default_factory=list, max_length=30)
@@ -79,7 +85,12 @@ def create_app(
     cookidoo_web: CookidooWebClient | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
-    gemini = gemini or GeminiClient(settings.gemini_api_key, settings.gemini_model)
+    gemini = gemini or GeminiClient(
+        settings.gemini_api_key,
+        settings.gemini_model,
+        fallback_model=settings.gemini_fallback_model,
+        image_model=settings.gemini_image_model,
+    )
     mcp = mcp or CookidooMcpClient(settings.mcp_url, settings.mcp_token)
     cookidoo_web = cookidoo_web or CookidooWebClient(
         settings.cookidoo_email, settings.cookidoo_password
@@ -117,6 +128,24 @@ def create_app(
     def require_auth(request: Request) -> None:
         if not _valid_session(request.cookies.get(COOKIE_NAME)):
             raise HTTPException(status_code=401, detail="Connexion requise.")
+
+    def own_gemini_key(request: Request) -> str | None:
+        """None = session serveur (clé serveur) ; sinon clé personnelle.
+
+        Lève 401 si ni session ni clé personnelle valide. La clé n'est
+        jamais stockée ni journalisée.
+        """
+        if _valid_session(request.cookies.get(COOKIE_NAME)):
+            return None
+        candidate = request.headers.get(GEMINI_KEY_HEADER, "").strip()
+        if not candidate:
+            raise HTTPException(status_code=401, detail="Connexion requise.")
+        if not _GEMINI_KEY_RE.match(candidate):
+            raise HTTPException(
+                status_code=401,
+                detail="Clé Gemini personnelle au format invalide.",
+            )
+        return candidate
 
     # -- routes ------------------------------------------------------------
 
@@ -174,17 +203,7 @@ def create_app(
     async def generate(body: GenerateRequest, request: Request) -> dict:
         # Server session -> server Gemini key. Otherwise, a user-supplied
         # Gemini key in the header generates on the user's own quota.
-        own_key: str | None = None
-        if not _valid_session(request.cookies.get(COOKIE_NAME)):
-            candidate = request.headers.get(GEMINI_KEY_HEADER, "").strip()
-            if not candidate:
-                raise HTTPException(status_code=401, detail="Connexion requise.")
-            if not _GEMINI_KEY_RE.match(candidate):
-                raise HTTPException(
-                    status_code=401,
-                    detail="Clé Gemini personnelle au format invalide.",
-                )
-            own_key = candidate
+        own_key = own_gemini_key(request)
         if not body.inventory and not body.craving.strip():
             raise HTTPException(
                 status_code=422, detail="Ajoute au moins un ingrédient ou une envie."
@@ -204,6 +223,22 @@ def create_app(
                 for i, recipe in enumerate(recipes)
             ]
         }
+
+    @app.post("/api/recipe-image")
+    async def recipe_image(body: RecipeImageRequest, request: Request) -> dict:
+        # Même auth que la génération ; image uniquement sur clic explicite
+        # dans l'UI (coût d'une génération d'image sur la clé utilisée).
+        own_key = own_gemini_key(request)
+        try:
+            image = await gemini.generate_image(
+                body.title.strip(),
+                [i.strip()[:120] for i in body.ingredients if i.strip()],
+                body.description.strip(),
+                api_key=own_key,
+            )
+        except GeminiError as exc:
+            raise HTTPException(status_code=502, detail=str(exc))
+        return {"image": image}
 
     @app.post("/api/cookidoo/search")
     async def cookidoo_search(body: SearchRequest, request: Request) -> dict:

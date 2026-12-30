@@ -69,3 +69,20 @@ def test_pwa_status_bar_and_no_zoom():
     assert "font-size: 16px" in html  # pas de zoom auto iOS sur les champs
     # theme-color suit le fond réel clair/sombre, pas de bandeau blanc.
     assert "#0b1220" in html and "#f6f8f7" in html
+
+
+def test_iphone_calage_icone_image():
+    html = INDEX.read_text(encoding="utf-8")
+    # Nav basse collée au bas : shell fixe, pas de 100dvh.
+    assert "position:fixed;inset:0" in html
+    assert "height:100dvh" not in html
+    assert "env(safe-area-inset-bottom)" in html
+    # Cartes non compressibles (chevauchement À propos) + fondu de scroll.
+    assert ".screen>*,.modal>*{flex:none}" in html
+    assert "#screens::after" in html
+    # Icône PWA vectorielle, plus d'emoji dessiné en canvas.
+    assert "fillText" not in html
+    assert "iconDataUrl(180)" in html and "maskable" in html
+    # Image IA à la demande seulement.
+    assert "api/recipe-image" in html and "Illustrer" in html
+    assert "compressImage" in html

@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Thermo-frigo">
 <link id="pwa-manifest-link" rel="manifest" href="">
-<link id="apple-touch-icon-link" rel="apple-touch-icon" href="">
+<link id="apple-touch-icon-link" rel="apple-touch-icon" sizes="180x180" href="">
 <link id="favicon-link" rel="icon" type="image/png" href="">
 <title>Thermo-frigo — Ton frigo décide, ton Thermomix cuisine</title>
 <style>
@@ -17,12 +17,14 @@
 html.light{--bg:#f6f8f7;--card:#ffffff;--card2:#eef4f1;--border:#dbe7df;--text:#0f1f16;--muted:#52665a;--faint:#7c8f84}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;touch-action:pan-y;overscroll-behavior:none}
-body{display:flex;flex-direction:column;height:100dvh}
+/* Shell fixe plein écran : en PWA iOS, 100dvh peut être plus petit que
+   l'écran réel, ce qui laissait un vide sous la navigation basse. */
+body{display:flex;flex-direction:column;position:fixed;inset:0;height:100%;height:-webkit-fill-available}
 button{font-family:inherit;cursor:pointer}
 input,textarea,select{font-size: 16px;font-family:inherit}
 .hidden{display:none!important}
 /* Barre haute */
-#topbar{display:none;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid var(--border);background:var(--bg);z-index:20}
+#topbar{display:none;flex:none;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid var(--border);background:var(--bg);z-index:20}
 #topbar.on{display:flex}
 .brand{display:flex;align-items:center;gap:10px;background:none;border:0;color:var(--text);padding:2px;border-radius:14px;text-align:left;min-height:48px}
 .brand:active{transform:scale(.97)}
@@ -32,8 +34,14 @@ input,textarea,select{font-size: 16px;font-family:inherit}
 .iconbtn{margin-left:auto;width:46px;height:46px;border-radius:16px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:21px;flex:none}
 .iconbtn:active{transform:scale(.94)}
 /* Écrans */
-#screens{flex:1;position:relative;overflow:hidden}
-.screen{position:absolute;inset:0;display:none;flex-direction:column;padding:18px 20px calc(16px);overflow-y:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+#screens{flex:1;min-height:0;position:relative;overflow:hidden}
+/* Indice de scroll : fondu discret en bas du contenu défilant. */
+#screens::after{content:'';position:absolute;left:0;right:0;bottom:0;height:30px;pointer-events:none;z-index:15;background:linear-gradient(to bottom,transparent,var(--bg))}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;padding:18px 20px 30px;overflow-y:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+/* Enfants non compressibles : sinon les cartes rétrécissent et leur texte
+   déborde sur la carte suivante (écran À propos). */
+.screen>*,.modal>*{flex:none}
+.screen>.spacer,.modal>.spacer{flex:1}
 .screen::-webkit-scrollbar{display:none}
 .screen.on{display:flex;animation:in .32s ease}
 .screen.padtop{padding-top:calc(28px + env(safe-area-inset-top))}
@@ -47,12 +55,13 @@ h2{font-size:25px;margin:0 0 8px;letter-spacing:-.4px}
 .dots{display:flex;gap:7px;justify-content:center;margin:auto 0 18px;padding-top:26px}
 .dot{width:8px;height:8px;border-radius:99px;background:var(--border);transition:.25s}
 .dot.on{width:26px;background:var(--accent)}
-.btn{border:0;border-radius:18px;padding:16px;font-size:16px;font-weight:700;width:100%;min-height:54px}
+.btn{border:0;border-radius:18px;padding:16px;font-size:16px;font-weight:700;width:100%;min-height:54px;margin-top:12px}
+.screen>.btn:first-child,.modal>.btn:first-child{margin-top:0}
 .btn:active{transform:scale(.98)}
 .btn:disabled{opacity:.45}
 .primary{background:var(--accent);color:var(--accent-text)}
-.ghost{background:var(--card);color:var(--text);border:1px solid var(--border);margin-top:10px}
-.danger{background:none;color:var(--danger);border:1px solid var(--border);margin-top:10px}
+.ghost{background:var(--card);color:var(--text);border:1px solid var(--border)}
+.danger{background:none;color:var(--danger);border:1px solid var(--border)}
 .card{background:var(--card);border:1px solid var(--border);border-radius:22px;padding:16px;margin-top:12px;text-align:left;color:var(--text);width:100%;min-height:56px}
 .card.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .card b{display:block;font-size:16px;margin-bottom:4px}
@@ -85,9 +94,13 @@ input:focus,textarea:focus{border-color:var(--accent)}
 .stepper button{width:46px;height:46px;border-radius:13px;border:0;background:var(--card2);color:var(--text);font-size:21px}
 .hero{border-radius:26px;background:linear-gradient(135deg,#14532d,#0369a1);color:#fff;display:flex;align-items:flex-end;padding:18px;margin-top:14px;min-height:150px}
 .hero b{font-size:23px;line-height:1.15}
+.hero.hasimg{padding:0;overflow:hidden;position:relative}
+.hero.hasimg img{width:100%;height:220px;object-fit:cover;display:block}
+.hero.hasimg b{position:absolute;left:0;right:0;bottom:0;padding:34px 18px 16px;background:linear-gradient(to top,rgba(0,0,0,.72),transparent)}
+.cardimg{width:100%;height:140px;object-fit:cover;border-radius:16px;display:block;margin-bottom:12px}
 .badge{display:inline-block;background:rgba(34,197,94,.16);color:var(--accent);border-radius:99px;padding:6px 11px;font-size:12px;font-weight:700;margin:12px 6px 0 0}
 html.light .badge{color:#15803d}
-#bottomnav{display:none;border-top:1px solid var(--border);background:var(--bg);padding:8px 18px calc(10px + env(safe-area-inset-bottom));z-index:20}
+#bottomnav{display:none;flex:none;border-top:1px solid var(--border);background:var(--bg);padding:6px 18px calc(4px + env(safe-area-inset-bottom));z-index:20}
 #bottomnav.on{display:flex}
 #bottomnav button{flex:1;background:none;border:0;color:var(--faint);font-size:11px;font-weight:700;padding:6px;min-height:52px;position:relative}
 #bottomnav button i{display:block;font-style:normal;font-size:22px;margin-bottom:3px}
@@ -118,6 +131,7 @@ html.light .badge{color:#15803d}
 .dotok.in{background:var(--accent)}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
 .actions .btn{margin:0}
+.row .btn{margin-top:0}
 .actions .full{grid-column:1/-1}
 /* Modales plein écran */
 .modal{position:fixed;inset:0;z-index:50;background:var(--bg);display:none;flex-direction:column;padding:calc(14px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom));overflow-y:auto}
@@ -277,6 +291,7 @@ pre.result{white-space:pre-wrap;word-break:break-word;background:var(--card);bor
   <div class="card"><b>⚖️ Création directe Cookidoo</b><span>« Créer dans Cookidoo » envoie la recette dans « Mes créations », ingrédients liés aux étapes pour que la balance se déclenche en cuisine guidée. Réservé au mode mot de passe du serveur. Cookidoo impose une limite quotidienne de création : si elle est atteinte, réessaie le lendemain.</span></div>
   <div class="card"><b>🔑 Deux modes de connexion</b><span>Mot de passe du serveur : génération sur la clé du serveur + Cookidoo. Clé Gemini personnelle : génération seulement, la clé reste dans ce téléphone, jamais stockée côté serveur.</span></div>
   <div class="card"><b>🧊 Tes données</b><span>Inventaire, recettes sauvegardées et réglages vivent dans ce navigateur. Pense à exporter depuis les réglages avant de changer de téléphone.</span></div>
+  <div class="card"><b>🎨 Image de recette</b><span>Le bouton « Illustrer » génère une image IA de la recette, uniquement quand tu le demandes : chaque image coûte une génération Gemini sur la clé utilisée (serveur ou personnelle), rien n'est généré automatiquement. L'image est compressée et conservée avec la recette enregistrée.</span></div>
   <div class="card"><b>🍲 Modèles</b><span>TM7 : modes complets dont rissolage. TM6 : modes guidés, sans rissolage libre. TM31 : réglages classiques, étapes texte dans Cookidoo.</span></div>
 </section>
 </main>
@@ -388,26 +403,48 @@ function toggleTheme() {
   applyTheme(dark);
 }
 function iconDataUrl(size) {
+  // Icône dessinée en vectoriel (bol + vapeur + feuille) : l'emoji 🥦
+  // rendu en canvas ne s'affichait pas sur l'écran d'accueil iOS.
+  // Fond plein cadre : compatible maskable, iOS applique son masque.
   const c = document.createElement('canvas'); c.width = c.height = size;
   const ctx = c.getContext('2d');
+  const u = size / 100; // unité de dessin sur grille 100x100
   const g = ctx.createLinearGradient(0, 0, size, size);
   g.addColorStop(0, '#22c55e'); g.addColorStop(1, '#0ea5e9');
-  ctx.fillStyle = g;
-  const r = size * 0.24;
+  ctx.fillStyle = g; ctx.fillRect(0, 0, size, size);
+  ctx.strokeStyle = 'rgba(255,255,255,.92)';
+  ctx.lineCap = 'round';
+  // Vapeur : deux courbes en S
+  ctx.lineWidth = 4.5 * u;
+  [40, 58].forEach((x) => {
+    ctx.beginPath();
+    ctx.moveTo(x * u, 34 * u);
+    ctx.bezierCurveTo((x - 6) * u, 27 * u, (x + 6) * u, 22 * u, x * u, 15 * u);
+    ctx.stroke();
+  });
+  // Bol : demi-cercle plein blanc
+  ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.moveTo(r, 0); ctx.lineTo(size - r, 0); ctx.quadraticCurveTo(size, 0, size, r);
-  ctx.lineTo(size, size - r); ctx.quadraticCurveTo(size, size, size - r, size);
-  ctx.lineTo(r, size); ctx.quadraticCurveTo(0, size, 0, size - r);
-  ctx.lineTo(0, r); ctx.quadraticCurveTo(0, 0, r, 0); ctx.closePath(); ctx.fill();
-  ctx.font = Math.round(size * 0.58) + 'px serif';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('🥦', size / 2, size * 0.54);
+  ctx.arc(50 * u, 46 * u, 27 * u, 0, Math.PI);
+  ctx.closePath(); ctx.fill();
+  // Bord du bol
+  ctx.fillRect(20 * u, 42.5 * u, 60 * u, 5 * u);
+  // Pied du bol
+  ctx.fillRect(40 * u, 75 * u, 20 * u, 4.5 * u);
+  // Feuille verte sur le bol
+  ctx.fillStyle = '#16a34a';
+  ctx.beginPath();
+  ctx.ellipse(50 * u, 58 * u, 10 * u, 5.5 * u, -0.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#bbf7d0'; ctx.lineWidth = 2 * u;
+  ctx.beginPath();
+  ctx.moveTo(42 * u, 62 * u); ctx.lineTo(58 * u, 54 * u); ctx.stroke();
   return c.toDataURL('image/png');
 }
 function initPwa(dark) {
   try {
-    const icon192 = iconDataUrl(192), icon512 = iconDataUrl(512);
-    $('apple-touch-icon-link').href = icon192;
+    const icon180 = iconDataUrl(180), icon192 = iconDataUrl(192), icon512 = iconDataUrl(512);
+    $('apple-touch-icon-link').href = icon180;
     $('favicon-link').href = icon192;
     const manifest = {
       name: 'Thermo-frigo — Ton frigo décide, ton Thermomix cuisine',
@@ -417,8 +454,8 @@ function initPwa(dark) {
       display: 'standalone',
       background_color: dark ? THEME_BG.dark : THEME_BG.light,
       theme_color: dark ? THEME_BG.dark : THEME_BG.light,
-      icons: [{ src: icon192, sizes: '192x192', type: 'image/png' },
-              { src: icon512, sizes: '512x512', type: 'image/png' }],
+      icons: [{ src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+              { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }],
     };
     $('pwa-manifest-link').href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }));
   } catch (e) {}
@@ -517,7 +554,7 @@ function openLogin(onboarding) {
 }
 async function apiFetch(path, options = {}) {
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
-  if (path === 'api/generate' && state.authMode !== 'server' && ownKey()) {
+  if ((path === 'api/generate' || path === 'api/recipe-image') && state.authMode !== 'server' && ownKey()) {
     headers['X-Gemini-Api-Key'] = ownKey();
   }
   const response = await fetch(API_BASE + '/' + path, { ...options, headers });
@@ -728,6 +765,7 @@ async function generate() {
 function recipeCard(r, from) {
   const saved = state.savedRecipes.some((s) => s.title === r.title);
   return `<button class="card" onclick="openDetail('${esc(r.id)}','${from}')">
+    ${r.image ? `<img class="cardimg" src="${r.image}" alt="">` : ''}
     <b>${esc(r.title)}</b>
     <span>${esc(r.description || '')}</span>
     <span style="display:block;margin-top:8px">⏱️ ${esc(r.totalTime)} · 🍽️ ${esc(r.servings)} · ${r.ingredients.length} ingrédients · ${r.steps.length} étapes</span>
@@ -759,7 +797,7 @@ function openDetail(id, from) {
   const server = state.authMode === 'server';
   $('detailKicker').textContent = 'Recette · ' + (r.device || state.device || 'TM7');
   $('detailBody').innerHTML = `
-    <div class="hero"><b>${esc(r.title)}</b></div>
+    <div class="hero${r.image ? ' hasimg' : ''}">${r.image ? `<img src="${r.image}" alt="">` : ''}<b>${esc(r.title)}</b></div>
     <div><span class="badge">⏱ ${esc(r.totalTime)}</span><span class="badge">👥 ${esc(r.servings)}</span><span class="badge">${esc(r.device || state.device || 'TM7')}</span>${r.fridgeUsageSummary ? '<span class="badge">♻️ anti-gaspi</span>' : ''}</div>
     <p class="sub" style="margin-top:14px">${esc(r.description || '')}</p>
     ${r.fridgeUsageSummary ? `<p class="hint">♻️ ${esc(r.fridgeUsageSummary)}</p>` : ''}
@@ -782,6 +820,7 @@ function openDetail(id, from) {
       <button class="btn ghost" ${server ? '' : 'disabled'} onclick="searchCookidoo('${esc(r.id)}')">🔍 Chercher sur Cookidoo</button>
       <button class="btn ghost" onclick="toggleSave('${esc(r.id)}')">${saved ? '🔖 Enregistrée' : '🔖 Enregistrer'}</button>
       <button class="btn ghost" onclick="shareRecipe('${esc(r.id)}')">🔗 Partager</button>
+      <button class="btn ghost full" id="illustrateBtn" onclick="illustrate('${esc(r.id)}')">${r.image ? '🎨 Régénérer l\'image (payant à la demande)' : '🎨 Illustrer (image IA, à la demande)'}</button>
       <button class="btn ghost full" onclick="showScreen('s-w1')">✨ Autre idée</button>
     </div>
     ${server ? '' : '<p class="hint center">Création et recherche Cookidoo réservées au mot de passe du serveur.</p>'}
@@ -802,7 +841,8 @@ function shareRecipe(id) {
   const r = findRecipe(id);
   if (!r) return;
   try {
-    const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(r))));
+    const { image, ...shared } = r; // image exclue : URL de partage trop longue
+    const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(shared))));
     const url = `${window.location.origin}${window.location.pathname}#recipe=${encoded}`;
     if (navigator.share) { navigator.share({ title: r.title, url }).catch(() => {}); return; }
     navigator.clipboard.writeText(url).then(() => toast('Lien de partage copié !'));
@@ -820,6 +860,52 @@ function checkShared() {
     }
   } catch (e) {}
   return false;
+}
+
+/* ---------- Image de recette IA (à la demande uniquement) ---------- */
+function compressImage(dataUrl) {
+  // Réduit avant localStorage : max 768 px, JPEG qualité 0.72.
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const scale = Math.min(1, 768 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * scale);
+        c.height = Math.round(img.height * scale);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL('image/jpeg', 0.72));
+      } catch (e) { resolve(dataUrl); }
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+async function illustrate(id) {
+  const r = findRecipe(id);
+  if (!r) return;
+  const btn = $('illustrateBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '🎨 Génération de l\'image…'; }
+  try {
+    const data = await apiFetch('api/recipe-image', {
+      method: 'POST',
+      body: JSON.stringify({
+        title: r.title,
+        ingredients: r.ingredients.map((i) => i.name),
+        description: r.description || '',
+      }),
+    });
+    r.image = await compressImage(data.image);
+    // Conservée avec la recette si elle est enregistrée (image compressée).
+    const saved = state.savedRecipes.find((x) => x.title === r.title);
+    if (saved) { saved.image = r.image; persistSaved(); }
+    renderResults(); renderSaved();
+    openDetail(id, state.detailFrom);
+    toast('Image générée. Enregistre la recette pour la conserver.');
+  } catch (e) {
+    toast(e.message, 'error');
+    if (btn) { btn.disabled = false; btn.textContent = '🎨 Illustrer (image IA, à la demande)'; }
+  }
 }
 
 /* ---------- Cookidoo ---------- */
