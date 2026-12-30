@@ -19,7 +19,7 @@ html.light{--bg:#f6f8f7;--card:#ffffff;--card2:#eef4f1;--border:#dbe7df;--text:#
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;touch-action:pan-y;overscroll-behavior:none}
 /* Shell fixe plein écran : en PWA iOS, 100dvh peut être plus petit que
    l'écran réel, ce qui laissait un vide sous la navigation basse. */
-body{display:flex;flex-direction:column;position:fixed;inset:0;height:100%;height:-webkit-fill-available}
+body{display:flex;flex-direction:column;position:fixed;top:0;left:0;right:0;bottom:0;-webkit-font-smoothing:antialiased}
 button{font-family:inherit;cursor:pointer}
 input,textarea,select{font-size: 16px;font-family:inherit}
 .hidden{display:none!important}
@@ -28,7 +28,7 @@ input,textarea,select{font-size: 16px;font-family:inherit}
 #topbar.on{display:flex}
 .brand{display:flex;align-items:center;gap:10px;background:none;border:0;color:var(--text);padding:2px;border-radius:14px;text-align:left;min-height:48px}
 .brand:active{transform:scale(.97)}
-.logo{width:44px;height:44px;border-radius:14px;background:#16a34a;display:grid;place-items:center;box-shadow:0 8px 18px rgba(34,197,94,.35);flex:none;overflow:hidden}
+.logo{width:44px;height:44px;border-radius:14px;background:#16a34a;display:grid;place-items:center;flex:none;overflow:hidden}
 .logo img{width:44px;height:44px;object-fit:cover}
 .brand b{font-size:17px;letter-spacing:-.3px;line-height:1.05;display:block}
 .brand small{color:var(--faint);font-size:11px;font-weight:600}
