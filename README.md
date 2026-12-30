@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/logo-light.png" alt="Cookly" width="420"></p>
+<p align="center"><img src="assets/logo-dark.png" alt="Cookly" width="420"></p>
 
 # Cookly
 
