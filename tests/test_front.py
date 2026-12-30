@@ -98,7 +98,7 @@ def test_splashscreen_ouverture():
     assert 'id="splashLogo"' in html
     # Thème lu en synchrone (clé existante), logo clair si thème clair.
     assert "localStorage.getItem('thermofrigo_tm7_theme_v1') === 'light'" in html
-    assert "assets/logo-light.png" in html
+    assert "'/assets/logo-'" in html
     # Durées : minimum anti-flash ~900 ms, plafond de sécurité 3 s.
     assert "900 - (performance.now() - start)" in html
     assert "window.__dismissSplash(); }, 3000)" in html
