@@ -94,7 +94,7 @@ Prérequis : Docker + Compose, Tailscale connecté, `git`, `curl`, `flock`.
 # 1. Cloner (repo public, aucun identifiant requis)
 sudo mkdir -p /opt/thermo-frigo
 sudo chown "$USER" /opt/thermo-frigo
-git clone https://github.com/quentin-desbin/thermo-frigo.git /opt/thermo-frigo/repo
+git clone https://github.com/quentin-desbin/cookly.git /opt/thermo-frigo/repo
 cd /opt/thermo-frigo/repo
 
 # 2. Créer le répertoire privé des secrets (hors repo)
