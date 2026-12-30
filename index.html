@@ -185,7 +185,7 @@ pre.result{white-space:pre-wrap;word-break:break-word;background:var(--card);bor
   <p class="kicker" id="loginKicker">Dernière étape</p>
   <h2 style="margin-top:8px">Comment tu te connectes ?</h2>
   <p class="sub" id="loginStatus">Modifiable à tout moment dans les réglages ⚙️.</p>
-  <button class="card sel" id="mode-server" onclick="loginMode('server')"><b>🔐 Mon serveur</b><span>Mot de passe personnel. Génération + création Cookidoo.</span></button>
+  <button class="card sel" id="mode-server" onclick="loginMode('server')"><b>☁️ Cloud</b><span>Mot de passe personnel. Génération + création Cookidoo.</span></button>
   <button class="card" id="mode-key" onclick="loginMode('key')"><b>🔑 Ma clé Gemini</b><span>Génération seulement. La clé reste dans ce téléphone.</span></button>
   <input id="loginSecret" type="password" autocomplete="current-password" placeholder="Mot de passe du serveur" style="margin-top:14px" onkeydown="if(event.key==='Enter')submitLogin()">
   <div class="dots" id="loginDots"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot on"></span></div>
@@ -530,8 +530,8 @@ function modelChosen() {
 function ownKey() { return store.raw(KEYS.GEMINI_KEY); }
 function setAuthMode(mode) {
   state.authMode = mode;
-  $('modeLabel').textContent = mode === 'server' ? 'Mon serveur' : mode === 'own-key' ? 'Clé Gemini perso' : 'Non connecté';
-  $('setMode').textContent = mode === 'server' ? 'Mon serveur · connecté'
+  $('modeLabel').textContent = mode === 'server' ? 'Cloud' : mode === 'own-key' ? 'Clé Gemini perso' : 'Non connecté';
+  $('setMode').textContent = mode === 'server' ? 'Cloud · connecté'
     : mode === 'own-key' ? 'Clé Gemini personnelle · génération seulement' : 'Non connecté';
 }
 function loginMode(m) {
@@ -548,7 +548,7 @@ function openLogin(onboarding) {
   $('loginBackBtn').classList.toggle('hidden', onboarding || !state.authMode);
   $('loginBtn').textContent = onboarding ? "C'est parti" : 'Se connecter';
   $('loginStatus').textContent = state.authMode
-    ? 'Mode actuel : ' + (state.authMode === 'server' ? 'mon serveur.' : 'clé Gemini personnelle.')
+    ? 'Mode actuel : ' + (state.authMode === 'server' ? 'cloud.' : 'clé Gemini personnelle.')
     : 'Modifiable à tout moment dans les réglages ⚙️.';
   showScreen('s-login');
 }
