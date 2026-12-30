@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b1220">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Cookly">
 <link id="pwa-manifest-link" rel="manifest" href="">
 <link id="apple-touch-icon-link" rel="apple-touch-icon" sizes="180x180" href="assets/icon-apple-180.png">
@@ -105,9 +105,9 @@ input:focus,textarea:focus{border-color:var(--accent)}
 .cardimg{width:100%;height:140px;object-fit:cover;border-radius:16px;display:block;margin-bottom:12px}
 .badge{display:inline-block;background:rgba(34,197,94,.16);color:var(--accent);border-radius:99px;padding:6px 11px;font-size:12px;font-weight:700;margin:12px 6px 0 0}
 html.light .badge{color:#15803d}
-#bottomnav{display:none;flex:none;border-top:1px solid var(--border);background:var(--bg);padding:6px 18px calc(4px + env(safe-area-inset-bottom));z-index:20}
+#bottomnav{display:none;flex:none;border-top:1px solid var(--border);background:var(--bg);padding:4px 18px max(2px,calc(env(safe-area-inset-bottom) - 16px));z-index:20}
 #bottomnav.on{display:flex}
-#bottomnav button{flex:1;background:none;border:0;color:var(--faint);font-size:11px;font-weight:700;padding:6px;min-height:52px;position:relative}
+#bottomnav button{flex:1;background:none;border:0;color:var(--faint);font-size:11px;font-weight:700;padding:4px;min-height:46px;position:relative}
 #bottomnav button i{display:block;font-style:normal;font-size:22px;margin-bottom:3px}
 #bottomnav button.sel{color:var(--accent)}
 .nbadge{position:absolute;top:2px;right:calc(50% - 24px);background:var(--accent);color:var(--accent-text);border-radius:99px;font-size:10px;padding:1px 6px}
