@@ -32,6 +32,12 @@
 <link rel="apple-touch-startup-image" media="screen and (device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" href="assets/splash-light-1125x2436.png">
 <link rel="apple-touch-startup-image" media="screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)" href="assets/splash-light-828x1792.png">
 <link rel="apple-touch-startup-image" media="screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)" href="assets/splash-light-750x1334.png">
+<script>
+/* Sous-chemin sans slash final (/cookly) : les href relatifs pointeraient
+   hors de l'app, on les réancre sur le chemin courant. */
+(function(){var b=window.location.pathname.replace(/\/$/,'');if(!b)return;
+document.querySelectorAll('link[href^="assets/"]').forEach(function(l){l.href=b+'/'+l.getAttribute('href');});})();
+</script>
 <title>Cookly — Ton frigo décide, ton Thermomix cuisine</title>
 <style>
 :root{--bg:#0b1220;--card:#111c30;--card2:#0f172a;--border:#1e293b;--text:#f1f5f9;--muted:#94a3b8;--faint:#64748b;--accent:#22c55e;--accent-text:#052e16;--amber:#f59e0b;--danger:#fb7185}
@@ -189,7 +195,7 @@ pre.result{white-space:pre-wrap;word-break:break-word;background:var(--card);bor
 <body>
 <div id="splash" aria-hidden="true">
   <div class="splash-inner">
-    <img id="splashLogo" src="assets/logo-dark.png" alt="">
+    <img id="splashLogo" alt="">
     <div class="splash-dots"><span></span><span></span><span></span></div>
   </div>
 </div>
@@ -199,10 +205,13 @@ pre.result{white-space:pre-wrap;word-break:break-word;background:var(--card);bor
    (anti-flash), plafond de sécurité 3 s quoi qu'il arrive. */
 (function () {
   var start = performance.now();
+  var base = window.location.pathname.replace(/\/$/, '');
+  var light = false;
+  try { light = localStorage.getItem('thermofrigo_tm7_theme_v1') === 'light'; } catch (e) {}
+  document.getElementById('splashLogo').src = base + '/assets/logo-' + (light ? 'light' : 'dark') + '.png';
   try {
-    if (localStorage.getItem('thermofrigo_tm7_theme_v1') === 'light') {
+    if (light) {
       document.documentElement.classList.add('light');
-      document.getElementById('splashLogo').src = 'assets/logo-light.png';
       document.querySelector('meta[name="theme-color"]').setAttribute('content', '#f6f8f7');
     }
   } catch (e) {}
