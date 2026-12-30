@@ -157,7 +157,7 @@ def create_app(
 
     @app.get("/assets/{name}")
     async def asset(name: str) -> FileResponse:
-        # Logos/icônes Cookly, publics (page de login incluse).
+        # Logos/icônes Recooka, publics (page de login incluse).
         # Liste blanche stricte : aucun parcours de répertoire.
         if not re.fullmatch(r"[a-z0-9-]+\.png", name):
             raise HTTPException(status_code=404, detail="Asset introuvable.")

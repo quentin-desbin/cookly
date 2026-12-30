@@ -1,10 +1,10 @@
-<p align="center"><img src="assets/logo-light.png" alt="Cookly" width="420"></p>
+<p align="center"><img src="assets/logo-light.png" alt="Recooka" width="420"></p>
 
-# Cookly
+# Recooka
 
-**Ton frigo décide, ton Thermomix cuisine.**
+**Ton frigo décide, ton Robot cuisine.**
 
-Cookly est une application mobile (PWA) qui transforme ce qu'il y a dans ton
+Recooka est une application mobile (PWA) qui transforme ce qu'il y a dans ton
 frigo, ton congélateur et ton placard en recettes Thermomix® — TM7, TM6 ou
 TM31 — générées par Gemini, puis créées directement dans ton compte Cookidoo.
 
@@ -27,13 +27,13 @@ TM31 — générées par Gemini, puis créées directement dans ton compte Cooki
 
 ## ⚠️ À savoir avant de l'utiliser
 
-Cookly est un **projet personnel, non officiel**. L'intégration Cookidoo passe
+Recooka est un **projet personnel, non officiel**. L'intégration Cookidoo passe
 par l'API privée du site Cookidoo, avec **ton propre compte** : elle peut
 casser à tout moment si Cookidoo change son site, et son usage peut être
 contraire aux conditions d'utilisation de Cookidoo. À tes risques.
 Utilise un mot de passe Cookidoo unique, dédié à ce compte.
 
-*Cookly is an independent, community-made companion tool and is not
+*Recooka is an independent, community-made companion tool and is not
 affiliated with, endorsed, or sponsored by Vorwerk or Cookidoo®.*
 
 ## Connexion : deux modes
@@ -49,14 +49,14 @@ affiliated with, endorsed, or sponsored by Vorwerk or Cookidoo®.*
 Prérequis : Docker avec Compose, une clé API Gemini, un compte Cookidoo.
 
 ```bash
-git clone https://github.com/quentin-desbin/cookly.git
-cd cookly
+git clone https://github.com/quentin-desbin/recooka.git
+cd recooka
 ```
 
 ### 1. Créer les secrets
 
 Les secrets vivent **hors du repo**, dans un répertoire privé (par exemple
-`/opt/cookly/private`, en `700`) ; pointe la variable d'environnement du
+`/opt/recooka/private`, en `700`) ; pointe la variable d'environnement du
 répertoire privé de `compose.yaml` dessus. Fichiers attendus, un secret par
 fichier, sans retour à la ligne superflu :
 
@@ -89,7 +89,7 @@ strictement personnel, [Tailscale Serve](https://tailscale.com/kb/1312/serve)
 par exemple :
 
 ```bash
-tailscale serve --bg --set-path /cookly 18080
+tailscale serve --bg --set-path /recooka 18080
 ```
 
 N'expose jamais l'app directement sur Internet sans HTTPS ni protection :

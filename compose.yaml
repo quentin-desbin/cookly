@@ -1,4 +1,4 @@
-# Cookly — un seul conteneur (front + API, client Cookidoo maison).
+# Recooka — un seul conteneur (front + API, client Cookidoo maison).
 #
 # Secrets live OUTSIDE the repo, in ${THERMOFRIGO_PRIVATE_DIR}
 # (default /opt/thermo-frigo/private, directory 700, app secret files 644, non-root container):
@@ -12,7 +12,7 @@ services:
     # Private GHCR image built by CI on main (package stays private,
     # q1 pulls it with a read:packages token). Local build fallback:
     # docker compose -f compose.yaml -f compose.build.yaml up -d --build
-    image: "ghcr.io/quentin-desbin/cookly:${THERMOFRIGO_TAG:-latest}"
+    image: "ghcr.io/quentin-desbin/recooka:${THERMOFRIGO_TAG:-latest}"
     restart: unless-stopped
     # Loopback only: Tailscale Serve is the sole entry point. Never 0.0.0.0.
     ports:

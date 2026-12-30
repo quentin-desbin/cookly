@@ -3,4 +3,4 @@
 services:
   app:
     build: .
-    image: cookly:local
+    image: recooka:local

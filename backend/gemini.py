@@ -233,7 +233,7 @@ class GeminiClient:
                 raise GeminiError("Gemini ne répond pas (délai dépassé). Réessaie.")
             except httpx.HTTPError:
                 raise GeminiError(
-                    "Gemini injoignable depuis q1. Vérifie la connexion du serveur."
+                    "Gemini injoignable depuis le serveur. Vérifie la connexion du serveur."
                 )
             if resp.status_code not in (500, 502, 503, 504):
                 break
@@ -267,7 +267,7 @@ class GeminiClient:
                     "Ta clé Gemini personnelle a été refusée. Vérifie-la dans "
                     "la modale de connexion (elle reste dans ton navigateur)."
                 )
-            raise GeminiError("Clé Gemini refusée. Vérifie le secret gemini_api_key sur q1.")
+            raise GeminiError("Clé Gemini refusée. Vérifie le secret gemini_api_key du serveur.")
         if resp.status_code == 404:
             raise GeminiError(
                 f"Modèle Gemini introuvable ({used_model}). Vérifie GEMINI_MODEL."

@@ -1,4 +1,4 @@
-"""Génère les apple-touch-startup-image iOS depuis les logos Cookly.
+"""Génère les apple-touch-startup-image iOS depuis les logos Recooka.
 
 Usage : python3 scripts/make_splash.py   (nécessite Pillow, dev uniquement)
 

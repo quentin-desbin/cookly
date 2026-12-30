@@ -2,7 +2,7 @@
 # ThermoFrigo — manual pull deployment on q1.
 #
 # Usage (from your workstation, Tailscale VPN active):
-#   ssh q1 /opt/thermo-frigo/repo/deploy.sh
+#   bash /opt/recooka/repo/deploy.sh
 #
 # No self-hosted GitHub runner (public repo), no timer, no inbound port:
 # q1 pulls main (compose/scripts) and the private GHCR app image built by
@@ -20,7 +20,7 @@ die() { printf '[deploy] ERREUR: %s\n' "$*" >&2; exit 1; }
 cd "$REPO_DIR"
 
 # One deployment at a time.
-exec 9>"/tmp/thermo-frigo-deploy.lock"
+exec 9>"/tmp/recooka-deploy.lock"
 flock -n 9 || die "un déploiement est déjà en cours"
 
 command -v git >/dev/null || die "git introuvable"
@@ -66,7 +66,7 @@ healthy() {
 # Remember the running app image so rollback does not depend on the registry.
 previous_image="$(docker compose images -q app 2>/dev/null || true)"
 if [ -n "$previous_image" ]; then
-    docker tag "$previous_image" ghcr.io/quentin-desbin/cookly:rollback
+    docker tag "$previous_image" ghcr.io/quentin-desbin/recooka:rollback
 fi
 
 log "déploiement…"

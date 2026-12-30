@@ -80,7 +80,7 @@ def test_iphone_calage_icone_image():
     # Cartes non compressibles (chevauchement À propos) + fondu de scroll.
     assert ".screen>*,.modal>*{flex:none}" in html
     assert "#screens::after" in html
-    # Vrais logos Cookly statiques, plus d'icône canvas.
+    # Vrais logos Recooka statiques, plus d'icône canvas.
     assert "fillText" not in html and "iconDataUrl" not in html
     assert "assets/icon-apple.png" in html
     assert "icon-apple-180.png" in html and "icon-android.png" in html
