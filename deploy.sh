@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# ThermoFrigo — manual pull deployment on q1.
-#
-# Usage (from your workstation, Tailscale VPN active):
+# Usage (from your workstation):
 #   bash /opt/recooka/repo/deploy.sh
 #
 # No self-hosted GitHub runner (public repo), no timer, no inbound port:
@@ -10,7 +8,7 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PRIVATE_DIR="${THERMOFRIGO_PRIVATE_DIR:-/opt/thermo-frigo/private}"
+PRIVATE_DIR="${THERMOFRIGO_PRIVATE_DIR:-/opt/recooka/private}"
 HEALTH_URL="http://127.0.0.1:18080/healthz"
 export THERMOFRIGO_PRIVATE_DIR="$PRIVATE_DIR"
 
