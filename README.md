@@ -1,4 +1,6 @@
-# Cookly 🥦
+<p align="center"><img src="assets/logo-light.png" alt="Cookly" width="420"></p>
+
+# Cookly
 
 **Assistant recettes anti-gaspi pour Thermomix® TM7, TM6 et TM31, avec intégration Cookidoo directe.**
 

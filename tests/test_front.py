@@ -80,9 +80,12 @@ def test_iphone_calage_icone_image():
     # Cartes non compressibles (chevauchement À propos) + fondu de scroll.
     assert ".screen>*,.modal>*{flex:none}" in html
     assert "#screens::after" in html
-    # Icône PWA vectorielle, plus d'emoji dessiné en canvas.
-    assert "fillText" not in html
-    assert "iconDataUrl(180)" in html and "maskable" in html
+    # Vrais logos Cookly statiques, plus d'icône canvas.
+    assert "fillText" not in html and "iconDataUrl" not in html
+    assert "assets/logo-picto.png" in html
+    assert "icon-apple-180.png" in html and "icon-android.png" in html
+    assert "logo-dark.png" in html and "logo-light.png" in html
+    assert "maskable" in html
     # Image IA à la demande seulement.
     assert "api/recipe-image" in html and "Illustrer" in html
     assert "compressImage" in html

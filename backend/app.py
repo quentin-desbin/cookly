@@ -31,6 +31,7 @@ from .models import Recipe, ThermomixModel, validate_recipe_for_device
 
 ROOT = Path(__file__).resolve().parent.parent
 INDEX = ROOT / "index.html"
+ASSETS = ROOT / "assets"
 COOKIE_NAME = "thermofrigo_session"
 GEMINI_KEY_HEADER = "x-gemini-api-key"
 # Basic shape check only; Gemini itself validates the key. Never logged.
@@ -156,6 +157,20 @@ def create_app(
     @app.get("/")
     async def index() -> FileResponse:
         return FileResponse(INDEX, media_type="text/html")
+
+    @app.get("/assets/{name}")
+    async def asset(name: str) -> FileResponse:
+        # Logos/icônes Cookly, publics (page de login incluse).
+        # Liste blanche stricte : aucun parcours de répertoire.
+        if not re.fullmatch(r"[a-z0-9-]+\.png", name):
+            raise HTTPException(status_code=404, detail="Asset introuvable.")
+        path = ASSETS / name
+        if not path.is_file():
+            raise HTTPException(status_code=404, detail="Asset introuvable.")
+        return FileResponse(
+            path, media_type="image/png",
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
 
     @app.get("/api/session")
     async def session(request: Request) -> dict:

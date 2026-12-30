@@ -86,6 +86,19 @@ def test_healthz_public(settings, recipe):
     assert resp.json()["missing_secrets"] == []
 
 
+def test_assets_logos_servis(settings, recipe):
+    client, _ = make_client(settings, recipe)
+    for name in ("logo-picto.png", "logo-dark.png", "logo-light.png",
+                 "icon-apple-180.png", "icon-android.png", "favicon.png"):
+        resp = client.get(f"/assets/{name}")
+        assert resp.status_code == 200, name
+        assert resp.headers["content-type"] == "image/png"
+        assert resp.content[:8] == b"\x89PNG\r\n\x1a\n"
+    # Pas de parcours de répertoire ni d'asset inconnu.
+    assert client.get("/assets/../index.html").status_code in (404, 405)
+    assert client.get("/assets/inconnu.png").status_code == 404
+
+
 def test_api_requires_auth(settings, recipe):
     client, _ = make_client(settings, recipe)
     assert client.post("/api/generate", json={"inventory": []}).status_code == 401
