@@ -169,7 +169,7 @@ class GeminiClient:
         image_model: str = "gemini-2.5-flash-image",
         timeout: float = 90.0,
         transport: httpx.AsyncBaseTransport | None = None,
-        retry_delays: tuple[float, ...] = (2.0, 5.0, 10.0),
+        retry_delays: tuple[float, ...] = (2.0,),
     ) -> None:
         self._api_key = api_key
         self._model = model
