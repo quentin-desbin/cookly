@@ -31,8 +31,6 @@ class Settings:
     session_secret: str
     gemini_api_key: str
     gemini_model: str
-    mcp_url: str
-    mcp_token: str
     cookie_secure: bool = True
     # Écriture Cookidoo en session web (voir backend/cookidoo_web.py).
     cookidoo_email: str = ""
@@ -55,8 +53,6 @@ class Settings:
             gemini_image_model=os.environ.get(
                 "GEMINI_IMAGE_MODEL", "gemini-2.5-flash-image"
             ).strip(),
-            mcp_url=os.environ.get("COOKIDOO_MCP_URL", "http://cookidoo-mcp:8000/mcp").strip(),
-            mcp_token=_secret("mcp_token", "COOKIDOO_MCP_TOKEN"),
             cookie_secure=os.environ.get("COOKIE_SECURE", "true").strip().lower() != "false",
             cookidoo_email=_secret("cookidoo_email", "COOKIDOO_EMAIL"),
             cookidoo_password=_secret("cookidoo_password", "COOKIDOO_PASSWORD"),
@@ -68,7 +64,6 @@ class Settings:
             "app_password": self.app_password,
             "session_secret": self.session_secret,
             "gemini_api_key": self.gemini_api_key,
-            "mcp_token": self.mcp_token,
             "cookidoo_email": self.cookidoo_email,
             "cookidoo_password": self.cookidoo_password,
         }

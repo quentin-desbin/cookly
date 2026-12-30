@@ -27,7 +27,7 @@ command -v git >/dev/null || die "git introuvable"
 command -v docker >/dev/null || die "docker introuvable"
 docker compose version >/dev/null 2>&1 || die "docker compose introuvable"
 
-for f in gemini_api_key app_password session_secret mcp_token cookidoo.env; do
+for f in gemini_api_key app_password session_secret cookidoo_email cookidoo_password; do
     [ -f "$PRIVATE_DIR/$f" ] || die "secret manquant: $PRIVATE_DIR/$f (voir README)"
 done
 
@@ -48,7 +48,7 @@ current="$(git rev-parse HEAD)"
 log "commit cible: $current"
 
 deploy() {
-    docker compose pull --quiet app cookidoo-mcp
+    docker compose pull --quiet app
     docker compose up -d
 }
 

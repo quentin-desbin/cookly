@@ -65,14 +65,11 @@ fichier, sans retour à la ligne superflu :
 | `gemini_api_key` | ta clé API Gemini |
 | `app_password` | le mot de passe de connexion à l'app |
 | `session_secret` | secret aléatoire long (ex. `openssl rand -hex 32`) |
-| `mcp_token` | jeton aléatoire long, partagé avec le conteneur MCP |
 | `cookidoo_email` | l'email de ton compte Cookidoo |
 | `cookidoo_password` | le mot de passe de ton compte Cookidoo |
-| `cookidoo.env` | `COOKIDOO_EMAIL`, `COOKIDOO_PASSWORD` et `COOKIDOO_MCP_TOKEN` (mêmes valeurs que ci-dessus, sans guillemets) |
 
-Les six fichiers lus par l'app doivent être lisibles par le conteneur
+Les cinq fichiers lus par l'app doivent être lisibles par le conteneur
 (non-root) : `644`, la protection venant du répertoire en `700`.
-`cookidoo.env` peut rester en `600`.
 
 ### 2. Lancer
 
@@ -81,10 +78,9 @@ docker compose -f compose.yaml -f compose.build.yaml up -d --build
 curl -fsS http://127.0.0.1:18080/healthz
 ```
 
-L'app écoute uniquement sur `127.0.0.1:18080`. Deux conteneurs : l'app
-(front + API) et un serveur MCP Cookidoo
-([herp75/mcp-cookidoo](https://github.com/herp75/mcp-cookidoo), image épinglée)
-qui n'expose aucun port et n'est joignable que par l'app.
+L'app écoute uniquement sur `127.0.0.1:18080`. Un seul conteneur
+(front + API) : recherche et création Cookidoo sont assurées par un
+client maison en session web, sans service externe.
 
 ### 3. Exposer en HTTPS
 

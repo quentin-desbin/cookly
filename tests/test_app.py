@@ -4,7 +4,6 @@ from fastapi.testclient import TestClient
 
 from backend.app import create_app
 from backend.gemini import GeminiClient
-from backend.mcp_client import CookidooMcpClient
 from tests.conftest import VALID_RECIPE
 
 import httpx
@@ -25,30 +24,18 @@ class FakeGemini:
         return "data:image/png;base64,iVBORw0KGgo="
 
 
-class FakeMcp:
-    def __init__(self):
-        self.calls = []
-
-    async def call_tool(self, name, arguments):
-        self.calls.append((name, arguments))
-        if name == "search_recipes":
-            return {"content": [{"type": "text", "text": "r1 Risotto courgettes"}]}
-        if name == "generate_recipe_structure":
-            assert arguments["device"] in ("TM6", "TM7")
-            return {
-                "content": [
-                    {"type": "text", "text": json.dumps({"name": arguments["name"]})}
-                ]
-            }
-        raise AssertionError(name)
-
-    async def health(self):
-        return True
-
-
 class FakeCookidooWeb:
     def __init__(self):
         self.created = []
+        self.searches = []
+
+    async def search_recipes(self, query="", ingredients=None,
+                             max_total_time=None, max_results=10):
+        self.searches.append((query, ingredients, max_total_time, max_results))
+        return "Risotto courgettes — 35 min — https://cookidoo.fr/recipes/recipe/fr-FR/r1"
+
+    async def health(self):
+        return True
 
     async def create_recipe(self, recipe, device="TM7"):
         self.created.append(recipe.title)
@@ -63,14 +50,13 @@ class FakeCookidooWeb:
 
 
 def make_client(settings, recipe):
-    mcp = FakeMcp()
     web = FakeCookidooWeb()
     gemini = FakeGemini(recipe)
-    app = create_app(settings, gemini=gemini, mcp=mcp, cookidoo_web=web)
+    app = create_app(settings, gemini=gemini, cookidoo_web=web)
     client = TestClient(app)
     client.fake_web = web
     client.fake_gemini = gemini
-    return client, mcp
+    return client, web
 
 
 def login(client):
@@ -117,7 +103,7 @@ def test_login_wrong_password(settings, recipe):
 
 
 def test_generate_search_create_flow(settings, recipe):
-    client, mcp = make_client(settings, recipe)
+    client, web = make_client(settings, recipe)
     login(client)
 
     resp = client.post(
@@ -152,11 +138,8 @@ def test_generate_search_create_flow(settings, recipe):
     assert resp.status_code == 200
     assert "créée dans Cookidoo" in resp.json()["result"]
     assert "01TESTRECIPE00000000000001" in resp.json()["result"]
-    # Validation MCP, puis écriture maison en session web (pas d'upload MCP).
-    assert [name for name, _ in mcp.calls] == [
-        "search_recipes",
-        "generate_recipe_structure",
-    ]
+    # Recherche + écriture maison en session web, validation locale.
+    assert web.searches == [("risotto", ["courgettes"], None, 10)]
     assert client.fake_web.created == [VALID_RECIPE["title"]]
 
 
@@ -187,9 +170,12 @@ def test_gemini_client_parses_and_repairs(settings, recipe_dict):
     assert recipes[0].title == VALID_RECIPE["title"]
 
 
-def test_mcp_client_is_real_class():
-    # Guard against accidentally wiring the fake into production defaults.
-    assert CookidooMcpClient is not None
+def test_cookidoo_health(settings, recipe):
+    client, _ = make_client(settings, recipe)
+    login(client)
+    resp = client.get("/api/cookidoo/health")
+    assert resp.status_code == 200
+    assert resp.json() == {"reachable": True}
 
 
 OWN_KEY = "cle-personnelle-test-0123456789"
@@ -314,19 +300,18 @@ def test_generate_device_inconnu_rejete(settings, recipe):
     assert resp.status_code == 422
 
 
-def test_create_tm31_sans_mcp(settings, recipe_dict):
+def test_create_tm31_validation_locale(settings, recipe_dict):
     # Recette TM31 valide : pas de browning.
     recipe_dict["steps"][1]["settings"] = {
         "mode": "manual", "time": 300, "temperature": "120",
         "speed": "1", "reverse": True}
     from backend.models import Recipe
-    client, mcp = make_client(settings, Recipe.model_validate(recipe_dict))
+    client, _web = make_client(settings, Recipe.model_validate(recipe_dict))
     login(client)
     resp = client.post("/api/cookidoo/create", json={
         "recipe": recipe_dict, "confirm": True, "device": "TM31"})
     assert resp.status_code == 200
     assert "TM31" in resp.json()["result"]
-    assert not any(name == "generate_recipe_structure" for name, _ in mcp.calls)
     assert client.fake_web.devices == ["TM31"]
 
 

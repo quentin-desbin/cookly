@@ -4,20 +4,14 @@ from pydantic import ValidationError
 from backend.models import Recipe
 
 
-def test_valid_recipe_cookidoo_args(recipe):
-    args = recipe.to_cookidoo_args()
-    assert args["device"] == "TM7"
-    assert args["name"] == recipe.title
-    assert "320 g riz arborio" in args["ingredients"]
-    # Every step carries settings placeholder + ingredient links (TM7 scale).
-    for step in args["steps"]:
-        assert "{settings}" in step["text"]
-        assert step["settings"], step
-        assert step["ingredients"], step
-    linked = {
-        link["ingredient"] for step in args["steps"] for link in step["ingredients"]
-    }
-    assert linked == set(args["ingredients"])
+def test_validation_locale_recette_valide(recipe):
+    # Validation 100 % locale : schéma + modes par modèle, aucun service externe.
+    from backend.models import validate_recipe_for_device
+
+    validate_recipe_for_device(recipe, "TM7")  # browning inclus
+    lines = {ing.line for ing in recipe.ingredients}
+    linked = {link.ingredient for step in recipe.steps for link in step.ingredient_links}
+    assert linked == lines  # balance TM7 : tout est lié
 
 
 def test_unlinked_ingredient_rejected(recipe_dict):

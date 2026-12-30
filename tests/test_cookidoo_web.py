@@ -252,3 +252,64 @@ def test_tm31_etapes_sans_annotation_reglage(recipe):
     assert "Rissolage" in instructions[1]["text"] or "min" in instructions[1]["text"]
     plain = dict(partial_payloads(recipe, "TM31", annotate=False))["étapes"]["instructions"]
     assert all("annotations" not in step for step in plain)
+
+
+# --- Recherche maison (remplace l'ancien service externe) -------------------
+
+SEARCH_JSON = {
+    "recipes": [
+        {"id": "r1", "title": "Risotto courgettes", "totalTime": 2100},
+        {"id": "r2", "title": "Soupe longue", "totalTime": 7200},
+        {"title": "Sans id", "url": "https://cookidoo.fr/recipes/recipe/fr-FR/r3"},
+    ]
+}
+
+
+class FakeSearch(FakeCookidoo):
+    def __init__(self, payload=None, status=200):
+        super().__init__()
+        self.payload = SEARCH_JSON if payload is None else payload
+        self.status = status
+        self.search_params = None
+
+    def handler(self, request):
+        if request.url.path == "/search/fr-FR":
+            self.search_params = dict(request.url.params)
+            if self.status >= 400:
+                return httpx.Response(self.status, json={"statusCode": self.status})
+            return httpx.Response(200, json=self.payload)
+        return super().handler(request)
+
+
+def test_recherche_maison_format_texte_et_filtre_temps():
+    fake = FakeSearch()
+    client = make_client(fake)
+    result = asyncio.run(client.search_recipes(
+        query="risotto", ingredients=["courgettes"], max_total_time=40, max_results=10))
+    assert fake.search_params["query"] == "risotto courgettes"
+    assert fake.search_params["context"] == "recipes"
+    assert "Risotto courgettes — 35 min — https://cookidoo.fr/recipes/recipe/fr-FR/r1" in result
+    assert "Soupe longue" not in result  # > 40 min filtrée
+    assert "Sans id" in result
+
+
+def test_recherche_formes_alternatives_et_vide():
+    fake = FakeSearch(payload={"_embedded": {"recipes": [{"name": "Tarte", "id": "r9"}]}})
+    result = asyncio.run(make_client(fake).search_recipes(query="tarte"))
+    assert "Tarte" in result and "r9" in result
+    fake = FakeSearch(payload={"recipes": []})
+    result = asyncio.run(make_client(fake).search_recipes(query="zzz"))
+    assert "Aucun résultat" in result
+
+
+def test_recherche_erreurs_francaises():
+    with pytest.raises(CookidooWebError, match="Recherche Cookidoo refusée"):
+        asyncio.run(make_client(FakeSearch(status=503)).search_recipes(query="x"))
+    with pytest.raises(CookidooWebError, match="illisible"):
+        asyncio.run(make_client(FakeSearch(payload={"inconnu": 1})).search_recipes(query="x"))
+
+
+def test_health_sans_appel_reseau():
+    fake = FakeSearch()
+    assert asyncio.run(make_client(fake).health()) is True
+    assert fake.calls == []

@@ -26,7 +26,6 @@ from pydantic import BaseModel, Field
 from .config import Settings
 from .cookidoo_web import CookidooWebClient, CookidooWebError
 from .gemini import GeminiClient, GeminiError
-from .mcp_client import CookidooMcpClient, McpError, extract_recipe_json, extract_text
 from .models import Recipe, ThermomixModel, validate_recipe_for_device
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -82,7 +81,6 @@ def create_app(
     settings: Settings | None = None,
     *,
     gemini: GeminiClient | None = None,
-    mcp: CookidooMcpClient | None = None,
     cookidoo_web: CookidooWebClient | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
@@ -92,7 +90,6 @@ def create_app(
         fallback_model=settings.gemini_fallback_model,
         image_model=settings.gemini_image_model,
     )
-    mcp = mcp or CookidooMcpClient(settings.mcp_url, settings.mcp_token)
     cookidoo_web = cookidoo_web or CookidooWebClient(
         settings.cookidoo_email, settings.cookidoo_password
     )
@@ -258,19 +255,16 @@ def create_app(
     @app.post("/api/cookidoo/search")
     async def cookidoo_search(body: SearchRequest, request: Request) -> dict:
         require_auth(request)
-        arguments: dict = {"max_results": body.max_results}
-        if body.query.strip():
-            arguments["query"] = body.query.strip()
-        ingredients = [i.strip() for i in body.ingredients if i.strip()]
-        if ingredients:
-            arguments["ingredients"] = ", ".join(ingredients)
-        if body.max_total_time:
-            arguments["max_total_time"] = body.max_total_time
         try:
-            result = await mcp.call_tool("search_recipes", arguments)
-        except McpError as exc:
+            result = await cookidoo_web.search_recipes(
+                query=body.query.strip(),
+                ingredients=[i.strip() for i in body.ingredients if i.strip()],
+                max_total_time=body.max_total_time,
+                max_results=body.max_results,
+            )
+        except CookidooWebError as exc:
             raise HTTPException(status_code=502, detail=str(exc))
-        return {"result": extract_text(result)}
+        return {"result": result}
 
     @app.post("/api/cookidoo/create")
     async def cookidoo_create(body: CreateRequest, request: Request) -> dict:
@@ -280,24 +274,16 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc))
         warnings: list[str] = []
+        if body.device == "TM31":
+            warnings.append(
+                "TM31 : réglages classiques vérifiés localement, "
+                "cuisine guidée non vérifiée sur ce modèle."
+            )
         try:
-            # Validation des réglages par le MCP (TM6/TM7) ; l'écriture passe
-            # par la session web (le PATCH complet du MCP est refusé en 400
-            # par cookidoo.fr, constaté le 2026-12-27 — voir cookidoo_web.py).
-            # TM31 : device inconnu du MCP, validation locale seulement.
-            if body.device in ("TM6", "TM7"):
-                validated = await mcp.call_tool(
-                    "generate_recipe_structure",
-                    body.recipe.to_cookidoo_args(body.device),
-                )
-                extract_recipe_json(validated)
-            else:
-                warnings.append(
-                    "TM31 : validation MCP sautée (modèle non géré par le "
-                    "MCP), réglages classiques vérifiés localement."
-                )
+            # Validation 100 % locale (schéma Pydantic + modes par modèle,
+            # voir models.py) ; écriture en session web (cookidoo_web.py).
             created = await cookidoo_web.create_recipe(body.recipe, body.device)
-        except (McpError, CookidooWebError) as exc:
+        except CookidooWebError as exc:
             raise HTTPException(status_code=502, detail=str(exc))
         warnings.extend(created.warnings)
         result = (
@@ -311,7 +297,7 @@ def create_app(
     @app.get("/api/cookidoo/health")
     async def cookidoo_health(request: Request) -> dict:
         require_auth(request)
-        return {"reachable": await mcp.health()}
+        return {"reachable": await cookidoo_web.health()}
 
     @app.exception_handler(HTTPException)
     async def http_error(_request: Request, exc: HTTPException) -> JSONResponse:

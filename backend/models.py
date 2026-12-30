@@ -1,7 +1,8 @@
 """Canonical recipe model shared by Gemini generation, the front-end and Cookidoo.
 
-The shape mirrors the herp75/mcp-cookidoo recipe schema: steps carry machine
-settings and ingredient links, so the TM7 scale triggers in guided cooking.
+Steps carry machine settings and ingredient links, so the TM7 scale
+triggers in guided cooking. Validation is fully local (Pydantic rules
+below + per-device modes): no external service involved.
 """
 
 from __future__ import annotations
@@ -219,39 +220,6 @@ class Recipe(BaseModel):
         return self
 
     # -- conversions -------------------------------------------------------
-
-    def to_cookidoo_args(self, device: str = "TM7") -> dict:
-        """Arguments for the MCP generate_recipe_structure tool."""
-        steps: list = []
-        for step in self.steps:
-            if step.settings is None and not step.ingredient_links:
-                steps.append(step.instruction)
-                continue
-            text = step.instruction
-            settings = []
-            if step.settings is not None:
-                if "{settings}" not in text:
-                    text = f"{text.rstrip('. ')} {{settings}}."
-                settings = [step.settings.model_dump(exclude_none=True)]
-            steps.append(
-                {
-                    "text": text,
-                    "settings": settings,
-                    "ingredients": [link.model_dump() for link in step.ingredient_links],
-                }
-            )
-        args: dict = {
-            "name": self.title,
-            "ingredients": [ing.line for ing in self.ingredients],
-            "steps": steps,
-            "servings": self.servings,
-            "prep_time": self.active_minutes,
-            "total_time": self.total_minutes,
-            "device": device,
-        }
-        if self.chef_tip:
-            args["hints"] = [self.chef_tip]
-        return args
 
     def to_front(self, recipe_id: str, device: str = "TM7") -> dict:
         """Shape expected by the existing single-page front-end."""

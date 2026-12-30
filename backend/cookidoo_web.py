@@ -1,18 +1,13 @@
 """Écriture Cookidoo maison, en session web cookie, façon éditeur cookidoo.fr.
 
-Constat du 2026-12-27 (compte fr-FR, tests réels) : le PATCH complet envoyé
-par cookidoo-api / le MCP herp75/mcp-cookidoo sur
+Constat du 2026-12-27 (compte fr-FR, tests réels) : le PATCH complet sur
 ``/created-recipes/fr-FR/{id}`` est refusé en 400 générique par Cookidoo,
-en jeton Bearer mobile comme en session web, ce qui laisse des recettes
-vides dans « Mes créations ». L'éditeur web, lui, enregistre par PATCH
-partiels, un champ à la fois, en session cookie (``_oauth2_proxy`` +
-``X-XSRF-TOKEN``) : ``{ingredients}``, ``{instructions}``, ``{tools}``,
-``{totalTime, prepTime, yield}`` passent en 200. Ce client réplique ce
-comportement ; le MCP reste utilisé pour la recherche et la validation
-des réglages TM7 (``generate_recipe_structure``).
-
-Le libellé français des réglages et le format des annotations TTS/MODE
-suivent ceux de herp75/mcp-cookidoo (licence MIT), fichier ``guided.py``.
+ce qui laisse des recettes vides dans « Mes créations ». L'éditeur web,
+lui, enregistre par PATCH partiels, un champ à la fois, en session cookie
+(``_oauth2_proxy`` + ``X-XSRF-TOKEN``) : ``{ingredients}``,
+``{instructions}``, ``{tools}``, ``{totalTime, prepTime, yield}`` passent
+en 200. Ce client réplique ce comportement, et assure aussi la recherche
+de recettes dans la même session web : aucun service externe.
 Aucun mot de passe, cookie ou jeton n'est journalisé.
 """
 
@@ -30,6 +25,7 @@ BASE_URL = "https://cookidoo.fr"
 LOGIN_PAGE = f"{BASE_URL}/profile/fr-FR/login"
 CIAM_LOGIN = "https://ciam.prod.cookidoo.vorwerk-digital.com/login-srv/login"
 CREATED_RECIPES = f"{BASE_URL}/created-recipes/fr-FR"
+SEARCH_URL = f"{BASE_URL}/search/fr-FR"
 USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
@@ -236,6 +232,59 @@ def partial_payloads(recipe: Recipe, device: str = "TM7", *, annotate: bool = Tr
 
 
 # ---------------------------------------------------------------------------
+# Recherche : parsing tolérant de la réponse interne Cookidoo
+# ---------------------------------------------------------------------------
+
+
+def _search_items(data) -> list[dict] | None:
+    """Liste de recettes depuis les formes de réponse connues, sinon None."""
+    if isinstance(data, list):
+        return [item for item in data if isinstance(item, dict)]
+    if not isinstance(data, dict):
+        return None
+    for key in ("recipes", "results", "hits", "items", "data"):
+        value = data.get(key)
+        if isinstance(value, list):
+            return [item for item in value if isinstance(item, dict)]
+    embedded = data.get("_embedded")
+    if isinstance(embedded, dict):
+        for value in embedded.values():
+            if isinstance(value, list):
+                return [item for item in value if isinstance(item, dict)]
+    return None
+
+
+def _format_search_results(data, max_total_time, max_results) -> list[str] | None:
+    items = _search_items(data)
+    if items is None:
+        return None
+    lines: list[str] = []
+    for item in items:
+        title = item.get("title") or item.get("name") or ""
+        if not title:
+            continue
+        total = item.get("totalTime") or item.get("total_time") or item.get("duration")
+        minutes = None
+        if isinstance(total, (int, float)) and total > 0:
+            minutes = int(total // 60) if total > 600 else int(total)
+        if max_total_time and minutes is not None and minutes > max_total_time:
+            continue
+        recipe_id = item.get("id") or item.get("recipeId") or ""
+        url = item.get("url") or item.get("href") or ""
+        if not url and recipe_id:
+            url = f"{BASE_URL}/recipes/recipe/fr-FR/{recipe_id}"
+        parts = [str(title)]
+        if minutes:
+            parts.append(f"{minutes} min")
+        if url:
+            parts.append(str(url))
+        lines.append(" — ".join(parts))
+        if len(lines) >= max_results:
+            break
+    return lines
+
+
+# ---------------------------------------------------------------------------
 # Client session web
 # ---------------------------------------------------------------------------
 
@@ -323,27 +372,70 @@ class CookidooWebClient:
             )
         self._logged_in = True
 
-    async def _request(self, method: str, url: str, payload: dict) -> httpx.Response:
+    async def _request(self, method: str, url: str, payload: dict | None = None, *, params: dict | None = None) -> httpx.Response:
         """Requête authentifiée ; un seul relogin + retry sur 401/403."""
         async with self._lock:
             if not self._logged_in:
                 await self._login()
             try:
                 response = await self._client.request(
-                    method, url, json=payload, headers=self._headers()
+                    method, url, json=payload, params=params, headers=self._headers()
                 )
                 if response.status_code in (401, 403):
                     self._logged_in = False
                     self._client.cookies.clear()
                     await self._login()
                     response = await self._client.request(
-                        method, url, json=payload, headers=self._headers()
+                        method, url, json=payload, params=params, headers=self._headers()
                     )
             except httpx.HTTPError as exc:
                 raise CookidooWebError(
                     f"Cookidoo injoignable ({type(exc).__name__}). Réessaie dans un moment."
                 ) from exc
             return response
+
+    async def health(self) -> bool:
+        """Identifiants configurés ? (aucun appel réseau : le login est paresseux)."""
+        return bool(self._email and self._password)
+
+    async def search_recipes(
+        self,
+        query: str = "",
+        ingredients: list[str] | None = None,
+        max_total_time: int | None = None,
+        max_results: int = 10,
+    ) -> str:
+        """Recherche catalogue en session web, résultat texte pour le front.
+
+        Endpoint interne du site Cookidoo (non documenté, peut changer) :
+        GET /search/fr-FR?query=…&context=recipes. La réponse JSON est
+        parsée de façon tolérante (plusieurs formes connues) ; en cas de
+        forme inconnue, erreur française explicite plutôt que du vide.
+        À vérifier en réel après déploiement.
+        """
+        terms = [query.strip()] if query.strip() else []
+        terms += [i.strip() for i in (ingredients or []) if i.strip()]
+        params: dict = {"context": "recipes", "limit": max_results}
+        if terms:
+            params["query"] = " ".join(terms)
+        response = await self._request("GET", SEARCH_URL, params=params)
+        if response.status_code >= 400:
+            raise CookidooWebError(
+                f"Recherche Cookidoo refusée (HTTP {response.status_code}). "
+                "Réessaie dans un moment."
+            )
+        try:
+            data = response.json()
+        except ValueError:
+            raise CookidooWebError(
+                "Réponse de recherche Cookidoo illisible (le site a peut-être changé)."
+            )
+        lines = _format_search_results(data, max_total_time, max_results)
+        if lines is None:
+            raise CookidooWebError(
+                "Réponse de recherche Cookidoo illisible (le site a peut-être changé)."
+            )
+        return "\n".join(lines) if lines else "Aucun résultat Cookidoo pour cette recherche."
 
     async def create_recipe(self, recipe: Recipe, device: str = "TM7") -> CreatedRecipe:
         """Crée le brouillon puis le remplit par PATCH partiels, comme l'éditeur."""
