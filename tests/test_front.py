@@ -73,9 +73,9 @@ def test_pwa_status_bar_and_no_zoom():
 
 def test_iphone_calage_icone_image():
     html = INDEX.read_text(encoding="utf-8")
-    # Nav basse collée au bas : shell fixe, pas de 100dvh.
-    assert "position:fixed;top:0;left:0;right:0;bottom:0" in html
-    assert "height:100dvh" not in html
+    # Shell fixe 100dvh : nav visible en Safari comme en PWA.
+    assert "position:fixed;top:0;left:0;right:0;height:100dvh" in html
+    assert "@media(display-mode:standalone)" in html
     assert "env(safe-area-inset-bottom)" in html
     # Cartes non compressibles (chevauchement À propos) + fondu de scroll.
     assert ".screen>*,.modal>*{flex:none}" in html
