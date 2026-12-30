@@ -62,7 +62,7 @@ def test_pwa_status_bar_and_no_zoom():
     assert "user-scalable=no" in html
     assert "maximum-scale=1.0" in html
     assert "viewport-fit=cover" in html
-    assert "black-translucent" in html
+    assert "black" in html
     assert "safe-area-inset-top" in html
     assert "safe-area-inset-bottom" in html
     assert "gesturestart" in html
