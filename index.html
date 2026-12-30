@@ -11,6 +11,27 @@
 <link id="pwa-manifest-link" rel="manifest" href="">
 <link id="apple-touch-icon-link" rel="apple-touch-icon" sizes="180x180" href="assets/icon-apple-180.png">
 <link id="favicon-link" rel="icon" type="image/png" href="assets/favicon.png">
+<!-- Splash iOS PWA (figé à l'installation, régénérer via scripts/make_splash.py) -->
+<link rel="apple-touch-startup-image" media="screen and (device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="assets/splash-dark-1320x2868.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="assets/splash-dark-1290x2796.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="assets/splash-dark-1284x2778.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="assets/splash-dark-1242x2688.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="assets/splash-dark-1206x2622.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="assets/splash-dark-1179x2556.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="assets/splash-dark-1170x2532.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="assets/splash-dark-1125x2436.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)" href="assets/splash-dark-828x1792.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)" href="assets/splash-dark-750x1334.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" href="assets/splash-light-1320x2868.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" href="assets/splash-light-1290x2796.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" href="assets/splash-light-1284x2778.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" href="assets/splash-light-1242x2688.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" href="assets/splash-light-1206x2622.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" href="assets/splash-light-1179x2556.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" href="assets/splash-light-1170x2532.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" href="assets/splash-light-1125x2436.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)" href="assets/splash-light-828x1792.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)" href="assets/splash-light-750x1334.png">
 <title>Cookly — Ton frigo décide, ton Thermomix cuisine</title>
 <style>
 :root{--bg:#0b1220;--card:#111c30;--card2:#0f172a;--border:#1e293b;--text:#f1f5f9;--muted:#94a3b8;--faint:#64748b;--accent:#22c55e;--accent-text:#052e16;--amber:#f59e0b;--danger:#fb7185}
@@ -148,11 +169,59 @@ html.light .badge{color:#15803d}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:80;background:#14532d;color:#fff;border-radius:16px;padding:14px 16px;font-size:14px;font-weight:600;display:none;box-shadow:0 14px 34px rgba(0,0,0,.4)}
 #toast.err{background:#881337}#toast.warn{background:#92400e}
 pre.result{white-space:pre-wrap;word-break:break-word;background:var(--card);border:1px solid var(--border);border-radius:18px;padding:16px;font-size:14px;line-height:1.55;font-family:inherit}
+/* Splashscreen d'ouverture : présent dès le premier rendu, retiré par
+   __dismissSplash() quand l'app est prête (min ~900 ms, max 3 s). */
+#splash{position:fixed;inset:0;z-index:100;background:var(--bg);display:grid;place-items:center;transition:opacity .35s ease}
+#splash.out{opacity:0;pointer-events:none}
+.splash-inner{text-align:center;padding:0 32px;animation:splashIn .6s ease both}
+#splash img{width:min(280px,72vw);display:block;margin:0 auto}
+.splash-dots{display:flex;gap:7px;justify-content:center;margin-top:34px}
+.splash-dots span{width:7px;height:7px;border-radius:50%;background:var(--accent);opacity:.3;animation:splashDot 1.1s ease-in-out infinite}
+.splash-dots span:nth-child(2){animation-delay:.15s}
+.splash-dots span:nth-child(3){animation-delay:.3s}
+@keyframes splashIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes splashDot{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:1;transform:translateY(-3px)}}
+@media(prefers-reduced-motion:reduce){#splash{transition:none}.splash-inner,.splash-dots span{animation:none}}
 @media(display-mode:standalone){#topbar{padding-top:calc(10px + env(safe-area-inset-top))}}
 @media(min-width:700px){.screen,.modal{max-width:560px;margin:0 auto;width:100%}#topbar,#bottomnav{max-width:560px;margin:0 auto;width:100%}}
 </style>
 </head>
 <body>
+<div id="splash" aria-hidden="true">
+  <div class="splash-inner">
+    <img id="splashLogo" src="assets/logo-dark.png" alt="">
+    <div class="splash-dots"><span></span><span></span><span></span></div>
+  </div>
+</div>
+<script>
+/* Splash : thème lu en synchrone avant le premier rendu utile, sortie en
+   fondu quand l'app signale qu'elle est prête. Durée minimale ~900 ms
+   (anti-flash), plafond de sécurité 3 s quoi qu'il arrive. */
+(function () {
+  var start = performance.now();
+  try {
+    if (localStorage.getItem('thermofrigo_tm7_theme_v1') === 'light') {
+      document.documentElement.classList.add('light');
+      document.getElementById('splashLogo').src = 'assets/logo-light.png';
+      document.querySelector('meta[name="theme-color"]').setAttribute('content', '#f6f8f7');
+    }
+  } catch (e) {}
+  var done = false;
+  window.__dismissSplash = function () {
+    if (done) return;
+    done = true;
+    var wait = Math.max(0, 900 - (performance.now() - start));
+    setTimeout(function () {
+      var el = document.getElementById('splash');
+      if (!el) return;
+      var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.classList.add('out');
+      setTimeout(function () { el.remove(); }, reduced ? 0 : 380);
+    }, wait);
+  };
+  setTimeout(function () { window.__dismissSplash(); }, 3000);
+})();
+</script>
 <header id="topbar">
   <button class="brand" onclick="goTab('create')" aria-label="Accueil">
     <span class="logo"><img id="brandLogo" src="assets/icon-apple.png" alt="Cookly"></span>
@@ -1044,6 +1113,10 @@ function syncSettingsUI() {
 
 /* ---------- Init / migration ---------- */
 async function init() {
+  try { await initApp(); }
+  finally { if (window.__dismissSplash) window.__dismissSplash(); }
+}
+async function initApp() {
   try { localStorage.removeItem('thermofrigo_tm7_apikey_v1'); } catch (e) {} // purge ancienne clé
   const savedTheme = store.raw(KEYS.THEME);
   applyTheme(savedTheme ? savedTheme === 'dark' : true); // sombre par défaut (maquette)

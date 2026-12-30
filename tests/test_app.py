@@ -75,7 +75,8 @@ def test_healthz_public(settings, recipe):
 def test_assets_logos_servis(settings, recipe):
     client, _ = make_client(settings, recipe)
     for name in ("logo-picto.png", "logo-dark.png", "logo-light.png",
-                 "icon-apple-180.png", "icon-android.png", "favicon.png"):
+                 "icon-apple-180.png", "icon-android.png", "favicon.png",
+                 "splash-dark-1290x2796.png", "splash-light-750x1334.png"):
         resp = client.get(f"/assets/{name}")
         assert resp.status_code == 200, name
         assert resp.headers["content-type"] == "image/png"

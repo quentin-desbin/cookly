@@ -89,3 +89,25 @@ def test_iphone_calage_icone_image():
     # Image IA à la demande seulement.
     assert "api/recipe-image" in html and "Illustrer" in html
     assert "compressImage" in html
+
+
+def test_splashscreen_ouverture():
+    html = INDEX.read_text(encoding="utf-8")
+    # Overlay présent dès le HTML, ignoré des lecteurs d'écran.
+    assert 'id="splash" aria-hidden="true"' in html
+    assert 'id="splashLogo"' in html
+    # Thème lu en synchrone (clé existante), logo clair si thème clair.
+    assert "localStorage.getItem('thermofrigo_tm7_theme_v1') === 'light'" in html
+    assert "assets/logo-light.png" in html
+    # Durées : minimum anti-flash ~900 ms, plafond de sécurité 3 s.
+    assert "900 - (performance.now() - start)" in html
+    assert "window.__dismissSplash(); }, 3000)" in html
+    # Sortie branchée sur la fin d'init (session vérifiée, 1er écran affiché).
+    assert "await initApp();" in html and "__dismissSplash" in html
+    # Accessibilité : reduced-motion sans animation ni fondu.
+    assert "@media(prefers-reduced-motion:reduce)" in html
+    assert "prefers-reduced-motion: reduce" in html
+    # Images de lancement iOS : 10 tailles x sombre/clair.
+    assert html.count("apple-touch-startup-image") == 20
+    assert "splash-dark-1290x2796.png" in html
+    assert "splash-light-750x1334.png" in html
