@@ -30,7 +30,7 @@ from .models import Recipe, ThermomixModel, validate_recipe_for_device
 ROOT = Path(__file__).resolve().parent.parent
 INDEX = ROOT / "index.html"
 ASSETS = ROOT / "assets"
-COOKIE_NAME = "thermofrigo_session"
+COOKIE_NAME = "recooka_session"
 
 # In-memory login throttling (single user, single instance).
 _login_failures: dict[str, list[float]] = {}
@@ -99,7 +99,7 @@ def create_app(
         settings.cookidoo_email, settings.cookidoo_password
     )
 
-    app = FastAPI(title="ThermoFrigo", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="Recooka", docs_url=None, redoc_url=None, openapi_url=None)
 
     # -- auth helpers ------------------------------------------------------
 

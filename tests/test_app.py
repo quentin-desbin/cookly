@@ -62,7 +62,7 @@ def make_client(settings, recipe):
 def login(client):
     resp = client.post("/api/login", json={"password": "mot-de-passe-test"})
     assert resp.status_code == 200
-    assert "thermofrigo_session" in resp.cookies
+    assert "recooka_session" in resp.cookies
 
 
 def test_healthz_public(settings, recipe):

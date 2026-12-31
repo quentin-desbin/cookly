@@ -1,18 +1,18 @@
 # Recooka — un seul conteneur (front + API, client Cookidoo maison).
 #
-# Secrets live OUTSIDE the repo, in ${THERMOFRIGO_PRIVATE_DIR}
-# (default /opt/thermo-frigo/private, directory 700, app secret files 644, non-root container):
+# Secrets live OUTSIDE the repo, in ${RECOOKA_PRIVATE_DIR}
+# (default /opt/recooka/private, directory 700, app secret files 644, non-root container):
 #   gemini_api_key   app_password   session_secret
 #   cookidoo_email   cookidoo_password  (recherche + écriture Cookidoo
 #                     en session web, client maison)
-# See README.md, section "Installation sur q1".
+# See README.md, section installation.
 
 services:
   app:
     # Private GHCR image built by CI on main (package stays private,
-    # q1 pulls it with a read:packages token). Local build fallback:
+    # the server pulls it with a read:packages token). Local build fallback:
     # docker compose -f compose.yaml -f compose.build.yaml up -d --build
-    image: "ghcr.io/quentin-desbin/recooka:${THERMOFRIGO_TAG:-latest}"
+    image: "ghcr.io/quentin-desbin/recooka:${RECOOKA_TAG:-latest}"
     restart: unless-stopped
     # Loopback only: Tailscale Serve is the sole entry point. Never 0.0.0.0.
     ports:
@@ -83,15 +83,15 @@ services:
 
 secrets:
   gemini_api_key:
-    file: "${THERMOFRIGO_PRIVATE_DIR:-/opt/thermo-frigo/private}/gemini_api_key"
+    file: "${RECOOKA_PRIVATE_DIR:-/opt/recooka/private}/gemini_api_key"
   app_password:
-    file: "${THERMOFRIGO_PRIVATE_DIR:-/opt/thermo-frigo/private}/app_password"
+    file: "${RECOOKA_PRIVATE_DIR:-/opt/recooka/private}/app_password"
   session_secret:
-    file: "${THERMOFRIGO_PRIVATE_DIR:-/opt/thermo-frigo/private}/session_secret"
+    file: "${RECOOKA_PRIVATE_DIR:-/opt/recooka/private}/session_secret"
   cookidoo_email:
-    file: "${THERMOFRIGO_PRIVATE_DIR:-/opt/thermo-frigo/private}/cookidoo_email"
+    file: "${RECOOKA_PRIVATE_DIR:-/opt/recooka/private}/cookidoo_email"
   cookidoo_password:
-    file: "${THERMOFRIGO_PRIVATE_DIR:-/opt/thermo-frigo/private}/cookidoo_password"
+    file: "${RECOOKA_PRIVATE_DIR:-/opt/recooka/private}/cookidoo_password"
 
 volumes:
   ollama_models:

@@ -1,6 +1,6 @@
 """Configuration and secret loading.
 
-Production secrets live outside the repo on q1 and are mounted by Docker
+Production secrets live outside the repo on the server and are mounted by Docker
 Compose under /run/secrets/<name>. Environment variables are only a fallback
 for local development and tests.
 """

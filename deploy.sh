@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# ThermoFrigo — manual pull deployment on q1.
+# Recooka — manual pull deployment on the server.
 #
 # Usage (from your workstation, Tailscale VPN active):
 #   bash /opt/recooka/repo/deploy.sh
 #
 # No self-hosted GitHub runner (public repo), no timer, no inbound port:
-# q1 pulls main (compose/scripts) and the private GHCR app image built by
+# the server pulls main (compose/scripts) and the private GHCR app image built by
 # CI, health-checks, and rolls back to the previous image on failure.
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PRIVATE_DIR="${THERMOFRIGO_PRIVATE_DIR:-/opt/thermo-frigo/private}"
+PRIVATE_DIR="${RECOOKA_PRIVATE_DIR:-/opt/recooka/private}"
 HEALTH_URL="http://127.0.0.1:18080/healthz"
-export THERMOFRIGO_PRIVATE_DIR="$PRIVATE_DIR"
+export RECOOKA_PRIVATE_DIR="$PRIVATE_DIR"
 
 log() { printf '[deploy] %s\n' "$*"; }
 die() { printf '[deploy] ERREUR: %s\n' "$*" >&2; exit 1; }
@@ -35,7 +35,7 @@ done
 branch="$(git rev-parse --abbrev-ref HEAD)"
 [ "$branch" = "main" ] || die "branche actuelle '$branch', déploiement depuis main uniquement"
 if [ -n "$(git status --porcelain)" ]; then
-    die "checkout sale sur q1, corrige ou stash avant de déployer"
+    die "checkout sale sur le serveur, corrige ou stash avant de déployer"
 fi
 
 previous="$(git rev-parse HEAD)"
@@ -72,7 +72,7 @@ fi
 
 log "déploiement…"
 if deploy && healthy; then
-    log "OK — ThermoFrigo répond sur $HEALTH_URL (commit $current)"
+    log "OK — Recooka répond sur $HEALTH_URL (commit $current)"
     docker compose ps
     exit 0
 fi
@@ -80,7 +80,7 @@ fi
 log "échec du healthcheck, retour arrière vers $previous…"
 git reset --hard --quiet "$previous"
 if [ -n "$previous_image" ]; then
-    THERMOFRIGO_TAG=rollback docker compose up -d app
+    RECOOKA_TAG=rollback docker compose up -d app
     if healthy; then
         die "nouvelle version rejetée, ancienne image restaurée ($previous)"
     fi
