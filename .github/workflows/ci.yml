@@ -1,10 +1,10 @@
 name: CI
 
-# Hosted runners only. This repo is public: never add a self-hosted runner,
-# and never deploy from CI. Deployment is a manual pull on q1 (deploy.sh).
+# Self-hosted runner. This repo is public: never run fork PR code on it,
+# and never deploy from CI. Deployment is a manual pull on the server (deploy.sh).
 on:
   push:
-    branches: [main, q1-backend]
+    branches: [main, ollama]
   pull_request:
 
 permissions:
@@ -20,15 +20,15 @@ jobs:
           python-version: "3.12"
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
-      - name: Run tests (Gemini and Cookidoo MCP mocked)
+      - name: Run tests (Gemini and Cookidoo mocked)
         run: python -m pytest -q
       - name: Validate compose file syntax
         env:
-          THERMOFRIGO_PRIVATE_DIR: /tmp/thermo-private
+          RECOOKA_PRIVATE_DIR: /tmp/recooka-private
         run: |
-          mkdir -p /tmp/thermo-private
-          for f in gemini_api_key app_password session_secret mcp_token cookidoo.env; do
-            touch "/tmp/thermo-private/$f"
+          mkdir -p /tmp/recooka-private
+          for f in gemini_api_key app_password session_secret cookidoo_email cookidoo_password; do
+            touch "/tmp/recooka-private/$f"
           done
           docker compose config --quiet
       - name: Check no secret-like files are tracked
