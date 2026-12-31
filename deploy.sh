@@ -8,9 +8,9 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PRIVATE_DIR="${THERMOFRIGO_PRIVATE_DIR:-/opt/recooka/private}"
+PRIVATE_DIR="${RECOOKA_PRIVATE_DIR:-/opt/recooka/private}"
 HEALTH_URL="http://127.0.0.1:18080/healthz"
-export THERMOFRIGO_PRIVATE_DIR="$PRIVATE_DIR"
+export RECOOKA_PRIVATE_DIR="$PRIVATE_DIR"
 
 log() { printf '[deploy] %s\n' "$*"; }
 die() { printf '[deploy] ERREUR: %s\n' "$*" >&2; exit 1; }
@@ -77,7 +77,7 @@ fi
 log "échec du healthcheck, retour arrière vers $previous…"
 git reset --hard --quiet "$previous"
 if [ -n "$previous_image" ]; then
-    THERMOFRIGO_TAG=rollback docker compose up -d app
+    RECOOKA_TAG=rollback docker compose up -d app
     if healthy; then
         die "nouvelle version rejetée, ancienne image restaurée ($previous)"
     fi

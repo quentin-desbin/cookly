@@ -1087,7 +1087,7 @@ function resetTimer() { stopTimer(); state.timerLeft = state.timerTotal; updateT
 
 /* ---------- Données : export / import ---------- */
 function exportData() {
-  const data = { app: 'thermo-frigo', version: 2, device: state.device,
+  const data = { app: 'recooka', version: 2, device: state.device,
     inventory: state.inventory, savedRecipes: state.savedRecipes, settings: state.settings };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
