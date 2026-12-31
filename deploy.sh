@@ -69,7 +69,7 @@ fi
 
 log "déploiement…"
 if deploy && healthy; then
-    log "OK — ThermoFrigo répond sur $HEALTH_URL (commit $current)"
+    log "OK — Recooka répond sur $HEALTH_URL (commit $current)"
     docker compose ps
     exit 0
 fi

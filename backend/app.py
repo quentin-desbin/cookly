@@ -1,4 +1,4 @@
-"""ThermoFrigo backend: static front + authenticated API (Gemini + Cookidoo).
+"""Recooka backend: static front + authenticated API (Gemini + Cookidoo).
 
 Runs on q1 behind Tailscale Serve. Two access modes:
 - server password (signed session cookie): full access, server Gemini key
@@ -94,7 +94,7 @@ def create_app(
         settings.cookidoo_email, settings.cookidoo_password
     )
 
-    app = FastAPI(title="ThermoFrigo", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="Recooka", docs_url=None, redoc_url=None, openapi_url=None)
 
     # -- auth helpers ------------------------------------------------------
 
